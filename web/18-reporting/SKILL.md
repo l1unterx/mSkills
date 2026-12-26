@@ -1,8 +1,13 @@
 ---
 name: reporting
-description: Writing up assessment findings and remediation advice. Use during authorized web application security assessments.
+description: Reporting — overview and test index for authorized web application security assessments (WSTG section 18).
 ---
 
 # Reporting
 
-TODO: add methodology.
+Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/18-Reporting/
+
+## Tests in this section
+
+- [01 Reporting Structure](01-reporting-structure/SKILL.md)
+- [02 Vulnerability Naming Schemes](02-naming-schemes/SKILL.md)

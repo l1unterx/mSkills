@@ -1,8 +1,16 @@
 ---
 name: authorization
-description: Testing of access control and privilege boundaries. Use during authorized web application security assessments.
+description: Authorization — overview and test index for authorized web application security assessments (WSTG section 09).
 ---
 
 # Authorization Testing
 
-TODO: add methodology.
+Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/09-Authorization/
+
+## Tests in this section
+
+- [01 Directory Traversal and File Include](01-directory-traversal-file-include/SKILL.md) — WSTG-ATHZ-01
+- [02 Bypassing Authorization Schema](02-bypassing-authorization-schema/SKILL.md) — WSTG-ATHZ-02
+- [03 Privilege Escalation](03-privilege-escalation/SKILL.md) — WSTG-ATHZ-03
+- [04 Insecure Direct Object References](04-insecure-direct-object-references/SKILL.md) — WSTG-ATHZ-04
+- [05 OAuth Weaknesses](05-oauth-weaknesses/SKILL.md) — WSTG-ATHZ-05
