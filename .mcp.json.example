@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "burp-traffic": {
+      "type": "stdio",
+      "command": "${BURP_MCP_HOME:-/path/to/BurpMcp}/.venv/bin/burp-traffic",
+      "args": [],
+      "env": {}
+    }
+  }
+}

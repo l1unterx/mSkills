@@ -89,6 +89,26 @@ back, relative link integrity, WSTG URL correctness, skill length, and that ever
 in use appears in both the checklist and the 4.2 mapping. It runs on every push and pull
 request.
 
+## Optional: Burp Suite integration
+
+Skills in this library reference an intercepting proxy throughout. If you drive them with
+an AI agent, a proxy bridge lets the agent read captured traffic instead of guessing at
+requests.
+
+Copy the example configuration and point it at your own install:
+
+```bash
+cp .mcp.json.example .mcp.json
+export BURP_MCP_HOME=/path/to/BurpMcp     # the checkout containing .venv/
+```
+
+`.mcp.json` is deliberately git-ignored: it holds an absolute path specific to your
+machine. Keep the example in version control and your own copy out of it.
+
+> If you move the checkout after creating its virtualenv, the scripts in `.venv/bin`
+> keep the old absolute path in their shebang and fail with `ENOENT`. Recreate the
+> environment (`uv sync`) or rewrite the shebangs after any move.
+
 ## Baseline
 
 Built on the **current (dev) WSTG** taxonomy, which is more complete than the last stable
