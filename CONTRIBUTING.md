@@ -28,6 +28,17 @@ consistent, agent-readable format; the format is the point, so please keep to it
 6. If you add a test, add its WSTG ID to both
    [`checklists/wstg-checklist.md`](checklists/wstg-checklist.md) and
    [`references/wstg-4.2-mapping.md`](references/wstg-4.2-mapping.md).
+7. If you add, remove or rename a skill folder, run `python3 tools/sync_plugin.py`.
+   Claude Code installs only the folders listed in
+   [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json). A section folder counts as
+   one skill, so the tests inside it must be listed one by one.
+
+## Releasing
+
+Installed copies of the plugin update only when its version changes. To ship changes to
+people who installed from GitHub, raise `version` in
+[`.claude-plugin/plugin.json`](.claude-plugin/plugin.json) (semver: patch for fixes,
+minor for new skills) in the same pull request.
 
 ## Before you open a pull request
 
