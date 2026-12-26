@@ -10,7 +10,9 @@ __pycache__/
 *.pyc
 
 # Engagement data — never commit client or target data
+/projects/
 /engagements/
 /evidence/
 /loot/
+*.burp
 *.har
