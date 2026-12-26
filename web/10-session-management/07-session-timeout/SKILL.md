@@ -1,13 +1,26 @@
 ---
 name: session-timeout
-description: Testing for Session Timeout (WSTG-SESS-07) during authorized web application security assessments.
+description: "Testing for Session Timeout (WSTG-SESS-07; WSTG 4.2 WSTG-SESS-07): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Session Timeout
 
-Source: OWASP Web Security Testing Guide, WSTG-SESS-07 — https://wstg.owasp.org/latest/10-Session_Management/07-Session_Timeout/
+> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Validate that an idle timeout exists and is enforced server-side.
+- Validate that an absolute timeout limits the total lifetime of a session.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-SESS-07 — https://wstg.owasp.org/latest/10-Session_Management/07-Session_Timeout/
+- **WSTG 4.2:** WSTG-SESS-07 — Testing Session Timeout
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 In this phase testers check that the application automatically logs out a user when that user has been idle for a certain amount of time, or when the session reaches its maximum lifetime, ensuring that it is not possible to "reuse" the same session and that no sensitive data remains stored in the browser cache.
 
@@ -23,12 +36,27 @@ Session timeout management and expiration must be enforced server-side. If some 
 
 When either timeout expires, the session must be terminated in the same way as on log out: all session tokens (e.g. cookies) must be destroyed or made unusable server-side, so that they cannot be replayed to "resurrect" the session of a legitimate user. See [Logout Functionality](https://wstg.owasp.org/latest/10-Session_Management/06-Logout_Functionality/) for details.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Validate that an idle timeout exists and is enforced server-side.
-- Validate that an absolute timeout limits the total lifetime of a session.
+- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
+- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
+- Any token in URLs, storage, or custom headers.
 
-## How to Test
+## 5. Prerequisites
+
+- One or two test accounts and a proxy to observe cookies/tokens across the flow.
+- Ability to capture requests before, during and after authentication.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -69,13 +97,52 @@ The tester needs to check that:
 
 The most important thing is for the application to invalidate the session on the server-side when a timeout expires. Generally this means that the code must invoke the appropriate methods, e.g. `HttpSession.invalidate()` in Java and `Session.abandon()` in .NET. Clearing the cookies from the browser is advisable, but is not strictly necessary, since if the session is properly invalidated on the server, having the cookie in the browser will not help an attacker.
 
-## Tools
+## 8. Automated Testing
 
 - [Burp Suite - Repeater](https://portswigger.net/burp/documentation/desktop/tools/repeater)
 - [ZAP - Requester](https://www.zaproxy.org/docs/desktop/addons/requester/)
 
-## References
+Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
 
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
+- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
+
+## 11. Vulnerability Verification
+
+- Reuse a captured token after logout/timeout to prove it is still valid.
+- For fixation, set a pre-auth session and show it survives authentication.
+
+## 12. False Positives
+
+- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
+- Cookies on non-auth responses may be irrelevant to the session.
+
+## 13. Common Mistakes
+
+- Testing timeout without accounting for sliding renewal on activity.
+- Reporting a missing flag on a non-sensitive cookie as session-critical.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Session Timeout in `<endpoint / parameter>`
+- **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-SESS-07 / WSTG 4.2 WSTG-SESS-07; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/10-Session_Management/07-Session_Timeout/
 ### OWASP Resources
 
 - [Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)

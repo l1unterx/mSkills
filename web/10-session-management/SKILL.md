@@ -5,6 +5,8 @@ description: Session Management — overview and test index for authorized web a
 
 # Session Management Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/10-Session_Management/
 
 ## Tests in this section
@@ -20,3 +22,9 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/10-Se
 - [09 Session Hijacking](09-session-hijacking/SKILL.md) — WSTG-SESS-09
 - [10 JSON Web Tokens](10-json-web-tokens/SKILL.md) — WSTG-SESS-10
 - [11 Concurrent Sessions](11-concurrent-sessions/SKILL.md) — WSTG-SESS-11
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

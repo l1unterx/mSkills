@@ -1,13 +1,27 @@
 ---
 name: cross-site-leaks
-description: Testing for Cross-Site Leaks (WSTG-CLNT-16) during authorized web application security assessments.
+description: "Testing for Cross-Site Leaks (WSTG-CLNT-16): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Cross-Site Leaks
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-16 — https://wstg.owasp.org/latest/15-Client-side/16-Cross_Site_Leaks/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify responses that change with the authenticated user's state or data.
+- Determine whether a cross-site page can observe those differences through browser side channels.
+- Assess whether the application uses the browser defenses that stop cross-site requests or remove the side channels.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-16 — https://wstg.owasp.org/latest/15-Client-side/16-Cross_Site_Leaks/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Cross-site leaks (XS-Leaks) are a class of client-side issues where a page on another site learns something about a user's state on the target application without being able to read the target's responses. The same-origin policy stops the attacker's page from reading a cross-origin response, but the browser still exposes side effects of loading it: whether a request succeeded or failed, how many frames the page contains, how long it took, whether it redirected, and so on.
 
@@ -21,13 +35,27 @@ The victim only has to visit the attacker's page while logged in to the target. 
 
 This page covers the leak techniques and the defenses to check. For reading cross-origin data directly, see [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/) and [Cross Site Script Inclusion](https://wstg.owasp.org/latest/15-Client-side/12-Cross_Site_Script_Inclusion/). For framing, see [Clickjacking](https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify responses that change with the authenticated user's state or data.
-- Determine whether a cross-site page can observe those differences through browser side channels.
-- Assess whether the application uses the browser defenses that stop cross-site requests or remove the side channels.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Find State-Dependent Responses
 
@@ -148,7 +176,38 @@ Look at the response headers of the state-dependent endpoints found above.
 - Framing controls: `Content-Security-Policy: frame-ancestors` or `X-Frame-Options` stop the page from being framed, which removes the frame-based variants.
 - Cache: modern browsers partition the HTTP cache by the top-level site, which stops most cache-probing leaks. Responses with sensitive, user-specific content should still use `Cache-Control: no-store`.
 
-## Remediation
+## 8. Automated Testing
+
+- [XSinator](https://xsinator.com/), a browser test suite that shows which XS-Leak techniques a browser is vulnerable to
+- Browser developer tools, to inspect cookies, frames and response headers
+
+Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
 
 - Set session cookies with `SameSite=Lax` at least, or `Strict` where the application does not need cross-site navigations to stay logged in.
 - Deploy a Fetch Metadata resource isolation policy that rejects cross-site requests other than top-level navigations, for endpoints that return user-specific data, and add the `Sec-Fetch-*` headers the response depends on to `Vary`.
@@ -156,13 +215,17 @@ Look at the response headers of the state-dependent endpoints found above.
 - Prevent framing with `frame-ancestors` where framing is not needed.
 - Where possible, avoid observable differences: return the same status code and page structure whether or not a search matches, and protect sensitive queries with an anti-CSRF token or a Fetch Metadata policy. Requiring `POST` alone doesn't help, since other sites can send cross-site `POST` requests from a form.
 
-## Tools
+## 15. Reporting
 
-- [XSinator](https://xsinator.com/), a browser test suite that shows which XS-Leak techniques a browser is vulnerable to
-- Browser developer tools, to inspect cookies, frames and response headers
+- **Suggested title:** Cross-Site Leaks in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-16; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/16-Cross_Site_Leaks/
 - [XS-Leaks Wiki](https://xsleaks.dev/)
 - [OWASP XS Leaks Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/XS_Leaks_Cheat_Sheet.html)
 - [Protect your resources from web attacks with Fetch Metadata](https://web.dev/articles/fetch-metadata)

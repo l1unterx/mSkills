@@ -1,13 +1,28 @@
 ---
 name: grpc
-description: Testing for gRPC (WSTG-APIT-10) during authorized web application security assessments.
+description: "Testing for gRPC (WSTG-APIT-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # gRPC
 
-Source: OWASP Web Security Testing Guide, WSTG-APIT-10 — https://wstg.owasp.org/latest/16-API_Testing/10-gRPC/
+> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify gRPC and gRPC-Web endpoints and recover the service definitions.
+- Determine whether reflection and built-in services expose information that should not be public.
+- Assess whether authentication and authorization are enforced for every method, call type, and entry point.
+- Assess how the service handles unexpected message content, sizes, and errors.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-APIT-10 — https://wstg.owasp.org/latest/16-API_Testing/10-gRPC/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 [gRPC](https://grpc.io/) is a remote procedure call framework that runs over HTTP/2. Services and their messages are defined in `.proto` files and encoded as Protocol Buffers (protobuf), a compact binary format. Each method is called with a POST request to a path of the form `/<package>.<Service>/<Method>`, with a `content-type` of `application/grpc`. The [gRPC over HTTP/2 protocol description](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md) covers the framing and headers.
 
@@ -22,14 +37,27 @@ gRPC APIs are exposed to the same flaws as other APIs, such as broken object and
 
 This page covers what is specific to gRPC. For the general API tests, see [API Testing Overview](https://wstg.owasp.org/latest/16-API_Testing/00-API_Testing_Overview/) and the other pages in this section.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify gRPC and gRPC-Web endpoints and recover the service definitions.
-- Determine whether reflection and built-in services expose information that should not be public.
-- Assess whether authentication and authorization are enforced for every method, call type, and entry point.
-- Assess how the service handles unexpected message content, sizes, and errors.
+- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
+- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
+- Versioned/undocumented endpoints and verbose data in responses.
 
-## How to Test
+## 5. Prerequisites
+
+- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
+- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Identify gRPC Endpoints
 
@@ -102,16 +130,7 @@ Tools that can build and send gRPC requests from the service definitions include
 - Send messages larger than expected, and many messages on one stream. Check whether the server limits the message size, the number of messages, concurrent streams, and the duration of a call, and whether a client that sets no [deadline](https://grpc.io/docs/guides/deadlines/) can hold server resources.
 - If the server accepts [compressed messages](https://grpc.io/docs/guides/compression/) (the `grpc-encoding` header), check whether the size limit is applied after decompression.
 
-## Remediation
-
-- Disable server reflection, channelz, and other debugging services on externally reachable servers, or restrict them to authenticated administrators.
-- Enforce authentication and authorization for every method and call type, using interceptors for both unary and streaming calls, and check authorization on each object a request refers to.
-- Apply the same controls on every entry point, and do not expose the native gRPC port when clients are meant to go through a gateway.
-- Validate every field on the server, including enum values, ranges, and fields that the client is not expected to set. Use separate request messages, or field masks with an allow list, for fields users may change.
-- Set limits for message size, streams, and call duration, and return generic error details to clients.
-- Use TLS for all external gRPC traffic.
-
-## Tools
+## 8. Automated Testing
 
 - [grpcurl](https://github.com/fullstorydev/grpcurl)
 - [grpcui](https://github.com/fullstorydev/grpcui)
@@ -120,8 +139,52 @@ Tools that can build and send gRPC requests from the service definitions include
 - [ZAP](https://www.zaproxy.org/) with the [gRPC add-on](https://www.zaproxy.org/docs/desktop/addons/grpc-support/)
 - [Burp Suite](https://portswigger.net/burp) with the [Blackbox Protobuf](https://github.com/nccgroup/blackboxprotobuf) extension
 
-## References
+Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
+- Compare authorized vs unauthorized calls object by object and function by function.
+
+## 11. Vulnerability Verification
+
+- Replay a call with another user's/role's token and show the object or action it should not reach.
+- For mass assignment, show a privileged field accepted from the client.
+
+## 12. False Positives
+
+- Data the token is entitled to is not excessive exposure.
+- A 200 with filtered/empty data is not broken authorization.
+
+## 13. Common Mistakes
+
+- Enumerating object IDs destructively or at high volume against production.
+- Ignoring GraphQL introspection/aliasing and testing only REST.
+
+## 14. Remediation
+
+- Disable server reflection, channelz, and other debugging services on externally reachable servers, or restrict them to authenticated administrators.
+- Enforce authentication and authorization for every method and call type, using interceptors for both unary and streaming calls, and check authorization on each object a request refers to.
+- Apply the same controls on every entry point, and do not expose the native gRPC port when clients are meant to go through a gateway.
+- Validate every field on the server, including enum values, ranges, and fields that the client is not expected to set. Use separate request messages, or field masks with an allow list, for fields users may change.
+- Set limits for message size, streams, and call duration, and return generic error details to clients.
+- Use TLS for all external gRPC traffic.
+
+## 15. Reporting
+
+- **Suggested title:** gRPC in `<endpoint / parameter>`
+- **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-APIT-10; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/16-API_Testing/10-gRPC/
 - [gRPC: Documentation](https://grpc.io/docs/)
 - [gRPC over HTTP/2](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md)
 - [gRPC-Web protocol](https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-WEB.md)

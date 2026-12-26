@@ -1,21 +1,13 @@
 ---
 name: openid-connect-relying-party
-description: Testing for OpenID Connect Relying Party (WSTG-ATHN-13) during authorized web application security assessments.
+description: "Testing for OpenID Connect Relying Party (WSTG-ATHN-13): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # OpenID Connect Relying Party
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-13 — https://wstg.owasp.org/latest/08-Authentication/13-OpenID_Connect_Relying_Party/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-[OpenID Connect (OIDC)](https://openid.net/specs/openid-connect-core-1_0.html) layers identity on top of OAuth 2.0. An OAuth client that accepts an ID Token, UserInfo claims, or a social-login assertion to create or recover a local session is an OpenID Connect relying party (RP), not only an OAuth client.
-
-OAuth chapters in this guide cover delegated authorization: grant types, PKCE, redirect URIs, and token leakage. They do not provide a procedure for authenticating a user from an ID Token. Failures in relying-party validation lead to account takeover, account linking to the wrong local user, and login with unverified identity claims.
-
-This scenario evaluates the RP. Treat the OpenID Provider (OP) as a separate system unless the engagement also includes that OP. Cross-link [OAuth Weaknesses](https://wstg.owasp.org/latest/08-Authentication/09-Authorization/05-OAuth_Weaknesses/) for grant-type and PKCE issues, and [JSON Web Tokens](https://wstg.owasp.org/latest/08-Authentication/10-Session_Management/10-JSON_Web_Tokens/) for other JWT issues.
-
-## Test Objectives
+## 1. Objective
 
 - Confirm the RP validates issuer discovery and authentication claims before creating a session.
 - Confirm account identity is bound to `(iss, sub)`, not to email alone.
@@ -23,7 +15,44 @@ This scenario evaluates the RP. Treat the OpenID Provider (OP) as a separate sys
 - Confirm mix-up defenses when the RP can use more than one OP.
 - Confirm the RP enforces requested authentication strength claims when it asks for MFA or recent authentication.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-13 — https://wstg.owasp.org/latest/08-Authentication/13-OpenID_Connect_Relying_Party/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+[OpenID Connect (OIDC)](https://openid.net/specs/openid-connect-core-1_0.html) layers identity on top of OAuth 2.0. An OAuth client that accepts an ID Token, UserInfo claims, or a social-login assertion to create or recover a local session is an OpenID Connect relying party (RP), not only an OAuth client.
+
+OAuth chapters in this guide cover delegated authorization: grant types, PKCE, redirect URIs, and token leakage. They do not provide a procedure for authenticating a user from an ID Token. Failures in relying-party validation lead to account takeover, account linking to the wrong local user, and login with unverified identity claims.
+
+This scenario evaluates the RP. Treat the OpenID Provider (OP) as a separate system unless the engagement also includes that OP. Cross-link [OAuth Weaknesses](https://wstg.owasp.org/latest/08-Authentication/09-Authorization/05-OAuth_Weaknesses/) for grant-type and PKCE issues, and [JSON Web Tokens](https://wstg.owasp.org/latest/08-Authentication/10-Session_Management/10-JSON_Web_Tokens/) for other JWT issues.
+
+## 4. Attack Surface
+
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
+
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Use only tester-owned accounts at both the RP and any lab identity provider. Do not target production users.
 
@@ -76,7 +105,65 @@ OIDC email claims are not a stable account primary key.
 3. If the RP requests step-up with `acr_values` or a recent login with `max_age`, inspect the resulting ID Token. The RP must reject tokens that omit or under-assert the required `acr` / `amr` values, or whose `auth_time` is older than `max_age`.
 4. Confirm logout at the RP does not leave a reusable RP-side artifact that silently re-creates a session from a still-valid OP cookie without revalidation when that behavior is not intended.
 
-## Related Test Cases
+## 8. Automated Testing
+
+- [Zed Attack Proxy](https://www.zaproxy.org)
+- [Burp Suite](https://portswigger.net/burp)
+- [jwt_tool](https://github.com/ticarpi/jwt_tool)
+
+Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
+
+- Validate ID Tokens per [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html): `iss`, `aud`, `exp`, and `nonce` when used. Apply JWT signature and algorithm checks as in [JSON Web Tokens](https://wstg.owasp.org/latest/08-Authentication/10-Session_Management/10-JSON_Web_Tokens/).
+- When requesting `acr_values` or `max_age`, enforce `acr` / `amr` / `auth_time` in the ID Token before creating or elevating a session.
+- Key local accounts on `(iss, sub)`. Treat email as a contact attribute that requires verification before linking or recovery.
+- Bind account-linking and login transactions to the user agent and RP session that started them.
+- Invalidate outstanding verification, reset, and linking artifacts when the primary identifier changes.
+- Implement mix-up defenses when more than one OP is supported.
+
+## 15. Reporting
+
+- **Suggested title:** OpenID Connect Relying Party in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-13; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/13-OpenID_Connect_Relying_Party/
+- [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
+- [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html)
+- [RFC 9207 - OAuth 2.0 Authorization Server Issuer Identification](https://datatracker.ietf.org/doc/html/rfc9207)
+- [RFC 9700 - OAuth 2.0 Security Best Current Practice](https://datatracker.ietf.org/doc/html/rfc9700)
+- [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)
+
+**Related test cases:**
 
 - [OAuth Weaknesses](https://wstg.owasp.org/latest/08-Authentication/09-Authorization/05-OAuth_Weaknesses/)
 - [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/08-Authentication/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/)
@@ -86,26 +173,3 @@ OIDC email claims are not a stable account primary key.
 - [Multi-Factor Authentication (MFA)](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/)
 - [SAML Authentication](https://wstg.owasp.org/latest/08-Authentication/11-SAML_Authentication/)
 - [Passkeys and WebAuthn](https://wstg.owasp.org/latest/08-Authentication/12-Passkeys_and_WebAuthn/)
-
-## Remediation
-
-- Validate ID Tokens per [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html): `iss`, `aud`, `exp`, and `nonce` when used. Apply JWT signature and algorithm checks as in [JSON Web Tokens](https://wstg.owasp.org/latest/08-Authentication/10-Session_Management/10-JSON_Web_Tokens/).
-- When requesting `acr_values` or `max_age`, enforce `acr` / `amr` / `auth_time` in the ID Token before creating or elevating a session.
-- Key local accounts on `(iss, sub)`. Treat email as a contact attribute that requires verification before linking or recovery.
-- Bind account-linking and login transactions to the user agent and RP session that started them.
-- Invalidate outstanding verification, reset, and linking artifacts when the primary identifier changes.
-- Implement mix-up defenses when more than one OP is supported.
-
-## Tools
-
-- [Zed Attack Proxy](https://www.zaproxy.org)
-- [Burp Suite](https://portswigger.net/burp)
-- [jwt_tool](https://github.com/ticarpi/jwt_tool)
-
-## References
-
-- [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html)
-- [OpenID Connect Discovery 1.0](https://openid.net/specs/openid-connect-discovery-1_0.html)
-- [RFC 9207 - OAuth 2.0 Authorization Server Issuer Identification](https://datatracker.ietf.org/doc/html/rfc9207)
-- [RFC 9700 - OAuth 2.0 Security Best Current Practice](https://datatracker.ietf.org/doc/html/rfc9700)
-- [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)

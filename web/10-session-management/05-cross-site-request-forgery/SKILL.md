@@ -1,13 +1,25 @@
 ---
 name: cross-site-request-forgery
-description: Testing for Cross Site Request Forgery (WSTG-SESS-05) during authorized web application security assessments.
+description: "Testing for Cross Site Request Forgery (WSTG-SESS-05; WSTG 4.2 WSTG-SESS-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Cross Site Request Forgery
 
-Source: OWASP Web Security Testing Guide, WSTG-SESS-05 — https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/
+> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Determine whether it is possible to initiate requests on a user's behalf that are not initiated by the user.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-SESS-05 — https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/
+- **WSTG 4.2:** WSTG-SESS-05 — Testing for Cross Site Request Forgery
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Cross-Site Request Forgery ([CSRF](https://owasp.org/www-community/attacks/csrf)) is an attack that forces an end user to execute unintended actions on a web application in which they are currently authenticated. With a little social engineering help (like sending a link via email or chat), an attacker may force the users of a web application to execute actions of the attacker's choosing. A successful CSRF exploit can compromise end user data and operation when it targets a normal user. If the targeted end user is the administrator account, a CSRF attack can compromise the entire web application.
 
@@ -113,11 +125,27 @@ An interesting thing is that these vulnerabilities may be exercised behind a fir
 
 Self-vulnerable applications, i.e. applications that are used both as attack vector and target (such as web mail applications), make things worse. Since users are logged in when they read their email messages, a vulnerable application of this type can allow attackers to perform actions such as deleting messages or sending messages that appear to originate from the victim.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Determine whether it is possible to initiate requests on a user's behalf that are not initiated by the user.
+- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
+- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
+- Any token in URLs, storage, or custom headers.
 
-## How to Test
+## 5. Prerequisites
+
+- One or two test accounts and a proxy to observe cookies/tokens across the flow.
+- Ability to capture requests before, during and after authentication.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### SameSite Cookie Considerations
 
@@ -218,7 +246,38 @@ Some applications compare a token in the request with the same value in a cookie
 
 If the application rejects requests based on the `Sec-Fetch-Site` header, check which values it allows. A form submitted from another site is sent with `Sec-Fetch-Site: cross-site`, and one submitted from a subdomain with `Sec-Fetch-Site: same-site`. An application that allows `same-site` is still exposed to its subdomains. Also check how requests without the header are handled, since older browsers and non-browser clients don't send it.
 
-## Remediation
+## 8. Automated Testing
+
+- [ZAP](https://www.zaproxy.org/)
+- [CSRFShark](https://csrfshark.github.io/) - Generate Proof-of-Concept for Cross-Site Request Forgery attacks with the ability to share the result.
+
+Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
+- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
+
+## 11. Vulnerability Verification
+
+- Reuse a captured token after logout/timeout to prove it is still valid.
+- For fixation, set a pre-auth session and show it survives authentication.
+
+## 12. False Positives
+
+- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
+- Cookies on non-auth responses may be irrelevant to the session.
+
+## 13. Common Mistakes
+
+- Testing timeout without accounting for sliding renewal on activity.
+- Reporting a missing flag on a non-sensitive cookie as session-critical.
+
+## 14. Remediation
 
 - Protect every state-changing request with a CSRF token that is unpredictable, bound to the user's session, and validated on the server regardless of the method or content type. Reject requests where the token is missing.
 - Don't change state with `GET` requests, and don't accept method overrides for state-changing actions.
@@ -227,13 +286,17 @@ If the application rejects requests based on the `Sec-Fetch-Site` header, check 
 - Set `SameSite=Lax` or `SameSite=Strict` on session cookies as defense in depth, not as the only defense, since it doesn't protect against same-site requests.
 - See the [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) for more detail.
 
-## Tools
+## 15. Reporting
 
-- [ZAP](https://www.zaproxy.org/)
-- [CSRFShark](https://csrfshark.github.io/) - Generate Proof-of-Concept for Cross-Site Request Forgery attacks with the ability to share the result.
+- **Suggested title:** Cross Site Request Forgery in `<endpoint / parameter>`
+- **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-SESS-05 / WSTG 4.2 WSTG-SESS-05; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/
 - [Peter W: "Cross-Site Request Forgeries"](https://web.archive.org/web/20160303230910/http://www.tux.org/~peterw/csrf.txt)
 - [Thomas Schreiber: "Session Riding"](https://web.archive.org/web/20160304001446/https://www.securenet.de/papers/Session_Riding.pdf)
 - [Oldest known post](https://web.archive.org/web/20000622042229/https://www.zope.org/Members/jim/ZopeSecurity/ClientSideTrojan)

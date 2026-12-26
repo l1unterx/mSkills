@@ -1,13 +1,27 @@
 ---
 name: nosql-injection
-description: Testing for NoSQL Injection (WSTG-INJT-02) during authorized web application security assessments.
+description: "Testing for NoSQL Injection (WSTG-INJT-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # NoSQL Injection
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-02 — https://wstg.owasp.org/latest/11-Injection/02-NoSQL_Injection/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify NoSQL injection points.
+- Assess whether query operators or server-side JavaScript can be injected.
+- Assess the severity of the injection and the level of access that can be achieved through it.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-02 — https://wstg.owasp.org/latest/11-Injection/02-NoSQL_Injection/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 NoSQL databases provide looser consistency restrictions than traditional SQL databases. By requiring fewer relational constraints and consistency checks, NoSQL databases often offer performance and scaling benefits. Yet these databases are still potentially vulnerable to injection attacks, even if they aren't using the traditional SQL syntax. Because these NoSQL injection attacks may execute within a [procedural language](https://en.wikipedia.org/wiki/Procedural_programming), rather than in the [declarative SQL language](https://en.wikipedia.org/wiki/Declarative_programming), the potential impacts are greater than traditional SQL injection.
 
@@ -19,13 +33,28 @@ NoSQL injection attacks may execute in different areas of an application than tr
 
 Additional timing attacks may be relevant to the lack of concurrency checks within a NoSQL database. These are not covered under injection testing. At the time of writing MongoDB is the most widely used NoSQL database, and so all examples will feature MongoDB APIs.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify NoSQL injection points.
-- Assess whether query operators or server-side JavaScript can be injected.
-- Assess the severity of the injection and the level of access that can be achieved through it.
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Operator Injection
 
@@ -89,20 +118,55 @@ One way to potentially assign data to PHP variables is via HTTP Parameter Pollut
 
 `$where: function() { //arbitrary JavaScript here }`
 
-## Remediation
+## 8. Automated Testing
+
+- [ZAP](https://www.zaproxy.org/) and [Burp Suite](https://portswigger.net/burp), to resend requests with operator objects and bracket notation.
+- [NoSQLMap](https://github.com/codingo/NoSQLMap), to automate MongoDB injection and enumeration.
+
+Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+## 11. Vulnerability Verification
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+## 12. False Positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+## 13. Common Mistakes
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+## 14. Remediation
 
 - Check the type of every value before it is used in a query, and reject objects or arrays where a string or number is expected. A schema validation layer can enforce this.
 - Build queries from explicitly chosen fields instead of passing request objects through.
 - Reject or strip keys that start with `$` in user-supplied objects, for example with Mongoose's `sanitizeFilter` option.
 - Disable server-side JavaScript if the application does not need it (the `security.javascriptEnabled` setting in MongoDB).
 
-## Tools
+## 15. Reporting
 
-- [ZAP](https://www.zaproxy.org/) and [Burp Suite](https://portswigger.net/burp), to resend requests with operator objects and bracket notation.
-- [NoSQLMap](https://github.com/codingo/NoSQLMap), to automate MongoDB injection and enumeration.
+- **Suggested title:** NoSQL Injection in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-02; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/02-NoSQL_Injection/
 - [PortSwigger Web Security Academy: NoSQL injection](https://portswigger.net/web-security/nosql-injection)
 - [MongoDB: Server-side JavaScript](https://www.mongodb.com/docs/manual/core/server-side-javascript/)
 

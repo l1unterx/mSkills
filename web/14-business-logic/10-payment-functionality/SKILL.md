@@ -1,24 +1,52 @@
 ---
 name: payment-functionality
-description: Testing for Payment Functionality (WSTG-BUSL-10) during authorized web application security assessments.
+description: "Testing for Payment Functionality (WSTG-BUSL-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Payment Functionality
 
-Source: OWASP Web Security Testing Guide, WSTG-BUSL-10 — https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/
+> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-Many applications implement payment functionality, including e-commerce sites, subscriptions, charities, donation sites and currency exchanges. The security of this functionality is critical, as vulnerabilities could allow attackers to steal from the organization, make fraudulent purchases, or even to steal payment card details from other users. These issue could result in not only reputational damage to the organization, but also significant financial losses, both from direct losses and fines from industry regulators.
-
-## Test Objectives
+## 1. Objective
 
 - Determine whether the business logic for the e-commerce functionality is robust.
 - Understand how the payment functionality works.
 - Determine whether the payment functionality is secure.
 - Determine whether concurrent requests can bypass limits, reuse single-use values or reach states the workflow should not allow.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-BUSL-10 — https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+Many applications implement payment functionality, including e-commerce sites, subscriptions, charities, donation sites and currency exchanges. The security of this functionality is critical, as vulnerabilities could allow attackers to steal from the organization, make fraudulent purchases, or even to steal payment card details from other users. These issue could result in not only reputational damage to the organization, but also significant financial losses, both from direct losses and fines from industry regulators.
+
+## 4. Attack Surface
+
+- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
+- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
+- File uploads and any trust placed in client-side validation.
+
+## 5. Prerequisites
+
+- A working test account and a clear understanding of the intended workflow and rules.
+- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Payment Gateway Integration Methods
 
@@ -461,16 +489,37 @@ When an object is created in several steps, other requests may see it before it 
 
 A single unexpected response is not proof of a race. Repeat the burst several times and check the final state of the application, not only the responses. Indicators of vulnerability include multiple success responses for a single-use action, negative balances after concurrent debits, resources allocated beyond stated capacity, a counter that does not match the number of successful requests, duplicate side effects (multiple emails, double charges), or an object in a state the workflow should not allow. Error responses in the middle of a burst, such as database deadlocks or unique constraint violations, may indicate concurrent processing or contention even when the test has not yet produced a duplicate, so investigate them alongside the final state of the application.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [HTTP Parameter Pollution](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/18-HTTP_Parameter_Pollution/)
-- [SQL Injection](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/01-SQL_Injection/)
-- [Circumvention of Work Flows](https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/)
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/23-Server-Side_Request_Forgery/)
-- [Content Security Policy](https://wstg.owasp.org/latest/14-Business_Logic/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/)
-- [Race Conditions](#race-conditions) (earlier in this document)
+- [Burp Suite Repeater](https://portswigger.net/burp/documentation/desktop/tools/repeater/send-group), which can send a group of requests in parallel
+- [Turbo Intruder](https://github.com/PortSwigger/turbo-intruder), which supports gates and the single-packet attack
+- [h2spacex](https://github.com/nxenon/h2spacex), a Python library for HTTP/2 single-packet attacks
 
-## Remediation
+Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare the outcome of the abused flow against the intended business rule, not a technical error.
+- Look for the application accepting states it should reject (negative totals, skipped steps).
+
+## 11. Vulnerability Verification
+
+- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
+
+## 12. False Positives
+
+- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
+
+## 13. Common Mistakes
+
+- Placing real orders / moving real money; always use test data and confirm it is non-production.
+- Describing the trick without tying it to concrete business impact.
+
+## 14. Remediation
 
 - Avoid storing, transmitting or processing card details wherever possible.
     - Use a redirect or IFRAME for the payment gateway.
@@ -493,14 +542,17 @@ A single unexpected response is not proof of a race. Repeat the burst several ti
     - Consume single-use tokens in the same statement that reads them, for example `DELETE FROM tokens WHERE token = ? RETURNING *`.
     - Create objects with all security-relevant fields set in one step, and never treat an empty or null token as valid.
 
-## Tools
+## 15. Reporting
 
-- [Burp Suite Repeater](https://portswigger.net/burp/documentation/desktop/tools/repeater/send-group), which can send a group of requests in parallel
-- [Turbo Intruder](https://github.com/PortSwigger/turbo-intruder), which supports gates and the single-packet attack
-- [h2spacex](https://github.com/nxenon/h2spacex), a Python library for HTTP/2 single-packet attacks
+- **Suggested title:** Payment Functionality in `<endpoint / parameter>`
+- **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-BUSL-10; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/
 - [Payment Card Industry Data Security Standard (PCI DSS)](https://www.pcisecuritystandards.org/document_library/)
 - [PCI SSC FAQ 1588: SAQ A script requirements](https://www.pcisecuritystandards.org/faqs/1588)
 - [Google Pay API for the web: Overview](https://developers.google.com/pay/api/web/overview)
@@ -516,3 +568,12 @@ A single unexpected response is not proof of a race. Repeat the burst several ti
 - [PortSwigger Web Security Academy: Race conditions](https://portswigger.net/web-security/race-conditions)
 - [CWE-362: Concurrent Execution using Shared Resource with Improper Synchronization](https://cwe.mitre.org/data/definitions/362.html)
 - [CWE-367: Time-of-check Time-of-use (TOCTOU) Race Condition](https://cwe.mitre.org/data/definitions/367.html)
+
+**Related test cases:**
+
+- [HTTP Parameter Pollution](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/18-HTTP_Parameter_Pollution/)
+- [SQL Injection](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/01-SQL_Injection/)
+- [Circumvention of Work Flows](https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/23-Server-Side_Request_Forgery/)
+- [Content Security Policy](https://wstg.owasp.org/latest/14-Business_Logic/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/)
+- [Race Conditions](#race-conditions) (earlier in this document)

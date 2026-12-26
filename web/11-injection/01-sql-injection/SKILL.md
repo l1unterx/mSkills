@@ -8,6 +8,14 @@ description: Test web applications for SQL injection (WSTG-INJT-01) in authorize
 Source: OWASP Web Security Testing Guide, WSTG-INJT-01 — https://wstg.owasp.org/latest/11-Injection/01-SQL_Injection/
 DBMS sub-pages: [Oracle](https://wstg.owasp.org/latest/11-Injection/01.1-Oracle/), [MySQL](https://wstg.owasp.org/latest/11-Injection/01.2-MySQL/), [SQL Server](https://wstg.owasp.org/latest/11-Injection/01.3-SQL_Server/), [PostgreSQL](https://wstg.owasp.org/latest/11-Injection/01.4-PostgreSQL/), [MS Access](https://wstg.owasp.org/latest/11-Injection/01.5-MS_Access/), [ORM Injection](https://wstg.owasp.org/latest/11-Injection/01.6-ORM_Injection/)
 
+## WSTG References
+
+- **WSTG (latest):** WSTG-INJT-01 — https://wstg.owasp.org/latest/11-Injection/01-SQL_Injection/
+- **WSTG 4.2:** WSTG-INPV-05 — Testing for SQL Injection
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
 ## Scope and safety
 
 Use this skill only when all of the following are true:

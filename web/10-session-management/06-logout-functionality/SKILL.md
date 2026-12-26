@@ -1,13 +1,26 @@
 ---
 name: logout-functionality
-description: Testing for Logout Functionality (WSTG-SESS-06) during authorized web application security assessments.
+description: "Testing for Logout Functionality (WSTG-SESS-06; WSTG 4.2 WSTG-SESS-06): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Logout Functionality
 
-Source: OWASP Web Security Testing Guide, WSTG-SESS-06 — https://wstg.owasp.org/latest/10-Session_Management/06-Logout_Functionality/
+> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Assess the logout UI.
+- Verify that the session is properly terminated server-side after logout.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-SESS-06 — https://wstg.owasp.org/latest/10-Session_Management/06-Logout_Functionality/
+- **WSTG 4.2:** WSTG-SESS-06 — Testing for Logout Functionality
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Session termination is an important part of the session lifecycle. Reducing to a minimum the lifetime of the session tokens decreases the likelihood of a successful session hijacking attack. This can be seen as a control against preventing other attacks like Cross Site Scripting and Cross Site Request Forgery. Such attacks have been known to rely on a user having an authenticated session present. Not having a secure session termination only increases the attack surface for any of these attacks.
 
@@ -25,12 +38,27 @@ Some web application frameworks rely solely on the session cookie to identify th
 
 The usage of a single sign-on (SSO) system instead of an application-specific authentication scheme often causes the coexistence of multiple sessions which have to be terminated separately. For instance, the termination of the application-specific session does not terminate the session in the SSO system. Navigating back to the SSO portal offers the user the possibility to log back in to the application where the log out was performed just before. On the other side a log out function in a SSO system does not necessarily cause session termination in connected applications.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Assess the logout UI.
-- Verify that the session is properly terminated server-side after logout.
+- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
+- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
+- Any token in URLs, storage, or custom headers.
 
-## How to Test
+## 5. Prerequisites
+
+- One or two test accounts and a proxy to observe cookies/tokens across the flow.
+- Ability to capture requests before, during and after authentication.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Log Out User Interface
 
@@ -131,12 +159,51 @@ then:
 
 Implementations should avoid architectures where a single-value authentication artifact represents the entire authenticated state without additional validation controls.
 
-## Tools
+## 8. Automated Testing
 
 - [Burp Suite - Repeater](https://portswigger.net/burp/documentation/desktop/tools/repeater)
 
-## References
+Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
 
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
+- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
+
+## 11. Vulnerability Verification
+
+- Reuse a captured token after logout/timeout to prove it is still valid.
+- For fixation, set a pre-auth session and show it survives authentication.
+
+## 12. False Positives
+
+- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
+- Cookies on non-auth responses may be irrelevant to the session.
+
+## 13. Common Mistakes
+
+- Testing timeout without accounting for sliding renewal on activity.
+- Reporting a missing flag on a non-sensitive cookie as session-critical.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Logout Functionality in `<endpoint / parameter>`
+- **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-SESS-06 / WSTG 4.2 WSTG-SESS-06; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/10-Session_Management/06-Logout_Functionality/
 - [The Golden Cookie: When SSO Session Boundaries Fail](https://allaboutinfosec.blogspot.com/2026/03/the-golden-cookie-when-sso-session.html)
 
 ### Whitepapers

@@ -5,6 +5,8 @@ description: Authentication — overview and test index for authorized web appli
 
 # Authentication Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/08-Authentication/
 
 ## Tests in this section
@@ -22,3 +24,9 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/08-Au
 - [11 SAML Authentication](11-saml-authentication/SKILL.md) — WSTG-ATHN-11
 - [12 Passkeys and WebAuthn](12-passkeys-and-webauthn/SKILL.md) — WSTG-ATHN-12
 - [13 OpenID Connect Relying Party](13-openid-connect-relying-party/SKILL.md) — WSTG-ATHN-13
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

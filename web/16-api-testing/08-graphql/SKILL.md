@@ -1,25 +1,53 @@
 ---
 name: graphql
-description: Testing for GraphQL (WSTG-APIT-08) during authorized web application security assessments.
+description: "Testing for GraphQL (WSTG-APIT-08): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # GraphQL
 
-Source: OWASP Web Security Testing Guide, WSTG-APIT-08 — https://wstg.owasp.org/latest/16-API_Testing/08-GraphQL/
+> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-GraphQL has become very popular in modern APIs. It provides simplicity and nested objects, which facilitate faster development. While every technology has advantages, it can also expose the application to new attack surfaces. The purpose of this scenario is to provide some common misconfigurations and attack vectors on applications that utilize GraphQL. Some vectors are unique to GraphQL (e.g. [Introspection Query](#introspection-queries)) and some are generic to APIs (e.g. [SQL injection](#sql-injection)).
-
-Examples in this section will be based on a vulnerable GraphQL application [poc-graphql](https://github.com/righettod/poc-graphql), which is run in a docker container that maps `localhost:8080/GraphQL` as the vulnerable GraphQL node. The project is archived but still runs. For hands-on practice, [Damn Vulnerable GraphQL Application (DVGA)](https://github.com/dolevf/Damn-Vulnerable-GraphQL-Application) is maintained and covers most of the tests below.
-
-## Test Objectives
+## 1. Objective
 
 - Assess that a secure and production-ready configuration is deployed.
 - Validate all input fields against generic attacks.
 - Ensure that proper access controls are applied.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-APIT-08 — https://wstg.owasp.org/latest/16-API_Testing/08-GraphQL/
+- **WSTG 4.2:** WSTG-APIT-01 (4.2 *Testing GraphQL*)
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+GraphQL has become very popular in modern APIs. It provides simplicity and nested objects, which facilitate faster development. While every technology has advantages, it can also expose the application to new attack surfaces. The purpose of this scenario is to provide some common misconfigurations and attack vectors on applications that utilize GraphQL. Some vectors are unique to GraphQL (e.g. [Introspection Query](#introspection-queries)) and some are generic to APIs (e.g. [SQL injection](#sql-injection)).
+
+Examples in this section will be based on a vulnerable GraphQL application [poc-graphql](https://github.com/righettod/poc-graphql), which is run in a docker container that maps `localhost:8080/GraphQL` as the vulnerable GraphQL node. The project is archived but still runs. For hands-on practice, [Damn Vulnerable GraphQL Application (DVGA)](https://github.com/dolevf/Damn-Vulnerable-GraphQL-Application) is maintained and covers most of the tests below.
+
+## 4. Attack Surface
+
+- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
+- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
+- Versioned/undocumented endpoints and verbose data in responses.
+
+## 5. Prerequisites
+
+- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
+- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Testing GraphQL nodes is not very different than testing other API technologies. Consider the following steps:
 
@@ -625,7 +653,47 @@ For example, a request containing the parameter `id=1/delete` might be interpret
 
 A tester should try and gain access to underlying API methods as it may be possible to escalate privileges.
 
-## Remediation
+## 8. Automated Testing
+
+- [GraphQL Voyager](https://apis.guru/graphql-voyager/)
+- [GraphiQL](https://github.com/graphql/graphiql)
+- [Altair GraphQL Client](https://altairgraphql.dev/)
+- [InQL (Burp Extension)](https://portswigger.net/bappstore/296e9a0730384be4b2fffef7b4e19b1f)
+- [GraphQL Support (ZAP Add-on)](https://www.zaproxy.org/docs/desktop/addons/graphql-support/)
+- [graphw00f](https://github.com/dolevf/graphw00f)
+- [GraphQL Cop](https://github.com/dolevf/graphql-cop)
+- [Clairvoyance](https://github.com/nikitastupin/clairvoyance)
+- [CrackQL](https://github.com/nicholasaleks/CrackQL)
+- [GraphQLer](https://github.com/omar2535/GraphQLer)
+- [sqlmap](https://github.com/sqlmapproject/sqlmap)
+
+Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
+- Compare authorized vs unauthorized calls object by object and function by function.
+
+## 11. Vulnerability Verification
+
+- Replay a call with another user's/role's token and show the object or action it should not reach.
+- For mass assignment, show a privileged field accepted from the client.
+
+## 12. False Positives
+
+- Data the token is entitled to is not excessive exposure.
+- A 200 with filtered/empty data is not broken authorization.
+
+## 13. Common Mistakes
+
+- Enumerating object IDs destructively or at high volume against production.
+- Ignoring GraphQL introspection/aliasing and testing only REST.
+
+## 14. Remediation
 
 - Restrict access to introspection queries.
 - Disable field suggestions in production: most GraphQL servers allow this to be turned off (e.g., in Apollo Server, set [hideSchemaDetailsFromClientErrors](https://www.apollographql.com/docs/apollo-server/api/apollo-server#hideschemadetailsfromclienterrors)). This prevents schema enumeration through "Did you mean?" error responses.
@@ -649,22 +717,17 @@ A tester should try and gain access to underlying API methods as it may be possi
 
 For more on remediating GraphQL weaknesses, refer to the [GraphQL Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html).
 
-## Tools
+## 15. Reporting
 
-- [GraphQL Voyager](https://apis.guru/graphql-voyager/)
-- [GraphiQL](https://github.com/graphql/graphiql)
-- [Altair GraphQL Client](https://altairgraphql.dev/)
-- [InQL (Burp Extension)](https://portswigger.net/bappstore/296e9a0730384be4b2fffef7b4e19b1f)
-- [GraphQL Support (ZAP Add-on)](https://www.zaproxy.org/docs/desktop/addons/graphql-support/)
-- [graphw00f](https://github.com/dolevf/graphw00f)
-- [GraphQL Cop](https://github.com/dolevf/graphql-cop)
-- [Clairvoyance](https://github.com/nikitastupin/clairvoyance)
-- [CrackQL](https://github.com/nicholasaleks/CrackQL)
-- [GraphQLer](https://github.com/omar2535/GraphQLer)
-- [sqlmap](https://github.com/sqlmapproject/sqlmap)
+- **Suggested title:** GraphQL in `<endpoint / parameter>`
+- **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-APIT-08; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/16-API_Testing/08-GraphQL/
 - [poc-graphql](https://github.com/righettod/poc-graphql)
 - [Damn Vulnerable GraphQL Application](https://github.com/dolevf/Damn-Vulnerable-GraphQL-Application)
 - [GraphQL Threat Matrix](https://github.com/nicholasaleks/graphql-threat-matrix)

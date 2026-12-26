@@ -1,13 +1,30 @@
 ---
 name: webassembly-dynamic-analysis
-description: Testing for WebAssembly Dynamic Analysis (WSTG-WASM-03) during authorized web application security assessments.
+description: "Testing for WebAssembly Dynamic Analysis (WSTG-WASM-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # WebAssembly Dynamic Analysis
 
-Source: OWASP Web Security Testing Guide, WSTG-WASM-03 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/
+> Part of **[17 WebAssembly Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Intercept the module loading pipeline (`WebAssembly.instantiate`, `WebAssembly.instantiateStreaming`, and `new WebAssembly.Instance`) to capture references to active instances and memory segments.
+- Capture and log bidirectional function calls, arguments, memory pointers, and return values crossing the JS/Wasm boundary without violating runtime proxy invariants.
+- Dereference numeric memory pointers to reconstruct strings, structures, and sensitive parameters exchanged between JavaScript and WebAssembly.
+- Search, inspect, and monitor live linear memory (`WebAssembly.Memory`) for transient secrets, unencrypted credentials, and authorization states using native browser tooling.
+- Debug executing modules at runtime using instruction-level breakpoints within disassembled WAT views.
+- Test client-side business logic and validation routines by invoking exported functions with crafted inputs via the browser console.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-WASM-03 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Dynamic analysis evaluates a WebAssembly (Wasm) module by executing it within its host runtime (primarily modern web browsers) and observing its behavior in real time. While static analysis maps declared interfaces and embedded data at rest, dynamic analysis examines runtime execution state, live linear memory mutations, cross-boundary data flows between JavaScript (JS) and Wasm, and client-side decision logic.
 
@@ -21,16 +38,26 @@ This test case provides an operational methodology for:
 - Setting runtime instruction breakpoints on disassembled WebAssembly Text Format (WAT) representations.
 - Interacting directly with exported functions from the browser console.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Intercept the module loading pipeline (`WebAssembly.instantiate`, `WebAssembly.instantiateStreaming`, and `new WebAssembly.Instance`) to capture references to active instances and memory segments.
-- Capture and log bidirectional function calls, arguments, memory pointers, and return values crossing the JS/Wasm boundary without violating runtime proxy invariants.
-- Dereference numeric memory pointers to reconstruct strings, structures, and sensitive parameters exchanged between JavaScript and WebAssembly.
-- Search, inspect, and monitor live linear memory (`WebAssembly.Memory`) for transient secrets, unencrypted credentials, and authorization states using native browser tooling.
-- Debug executing modules at runtime using instruction-level breakpoints within disassembled WAT views.
-- Test client-side business logic and validation routines by invoking exported functions with crafted inputs via the browser console.
+- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
+- Memory handling, host-exposed capabilities, and resource/concurrency limits.
 
-## How to Test
+## 5. Prerequisites
+
+- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
+- The module(s) retrieved from the target and authorization for dynamic analysis.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Manual Interception via DevTools Fetch Breakpoints
 
@@ -288,19 +315,7 @@ Note on Debugging With Attributed Record Formats (DWARF) metadata: If the target
 - String encodings and representations: Strings in WebAssembly are not universally null-terminated. While C/C++ modules typically rely on null-terminated strings, modules compiled with Go or Rust represent strings as pointer-plus-length slices without a trailing null byte. Always verify the module's target ABI and calling conventions before reading or writing linear memory.
 - Out-of-bounds traps: Passing an address outside the current memory size to a function expecting a valid memory pointer triggers a WebAssembly execution trap (`RuntimeError: memory access out of bounds`), immediately halting execution. An arbitrary in-bounds value reads unrelated data without an error.
 
-## Related Test Cases
-
-- [WebAssembly Reconnaissance (WSTG-WASM-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/)
-- [WebAssembly Static Analysis (WSTG-WASM-02)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
-- [Bypassing Authorization Schema (WSTG-ATHZ-02)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/09-Authorization/02-Bypassing_Authorization_Schema/)
-- [Business Logic Data Validation (WSTG-BUSL-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/14-Business_Logic/01-Business_Logic_Data_Validation/)
-
-## Remediation
-
-- Treat all data crossing the WebAssembly boundary as untrusted. Enforce strict input validation, authorization, and business logic checks on the server-side rather than relying on client-side WebAssembly execution.
-- Avoid storing sensitive data, such as unencrypted credentials or persistent session tokens, in WebAssembly linear memory longer than necessary. Explicitly zero out memory regions after processing cryptographic material or secrets.
-
-## Tools
+## 8. Automated Testing
 
 - [Chrome DevTools](https://developer.chrome.com/docs/devtools/wasm/) and [Firefox DevTools](https://firefox-source-docs.mozilla.org/devtools-user/) - Native WebAssembly debugging, instruction stepping, and linear memory inspection.
 - [C/C++ DevTools Support (DWARF)](https://chromewebstore.google.com/detail/cc++-devtools-support-dwa/pdcpmagijalfljmkmjngeonclgbbannb) - Official Chromium extension enabling DWARF-based source-level debugging inside DevTools.
@@ -310,10 +325,56 @@ Note on Debugging With Attributed Record Formats (DWARF) metadata: If the target
 - [wasminspect](https://github.com/kateinoigakukun/wasminspect) - An interactive debugger for WebAssembly modules.
 - [SeeWasm](https://github.com/PKU-ASAL/SeeWasm) - An automated symbolic execution engine for WebAssembly.
 
-## References
+Supporting tools for this area: `wabt` (`wasm2wat`, `wasm-objdump`), `twiggy`, browser DevTools (wasm debugging), fuzzing harnesses.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
+- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
+
+## 12. False Positives
+
+- Obfuscated or large modules are not vulnerabilities by themselves.
+- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
+
+## 13. Common Mistakes
+
+- Analyzing only static WAT without confirming runtime behavior.
+- Running untrusted modules outside an isolated environment.
+
+## 14. Remediation
+
+- Treat all data crossing the WebAssembly boundary as untrusted. Enforce strict input validation, authorization, and business logic checks on the server-side rather than relying on client-side WebAssembly execution.
+- Avoid storing sensitive data, such as unencrypted credentials or persistent session tokens, in WebAssembly linear memory longer than necessary. Explicitly zero out memory regions after processing cryptographic material or secrets.
+
+## 15. Reporting
+
+- **Suggested title:** WebAssembly Dynamic Analysis in `<endpoint / parameter>`
+- **Severity:** Memory corruption / host-boundary breaks can be High; recon/static findings Informational-Low.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-WASM-03; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/
 - [Chrome DevTools: Debugging WebAssembly with modern tools](https://developer.chrome.com/docs/devtools/wasm/)
 - [Chrome DevTools: Inspecting ArrayBuffers with the Memory Inspector](https://developer.chrome.com/docs/devtools/memory-inspector/)
 - [WebAssembly JavaScript Interface (W3C Specification)](https://www.w3.org/TR/wasm-js-api-1/)
 - [MDN Web Docs: Working with WebAssembly Memory](https://developer.mozilla.org/en-US/docs/WebAssembly/JavaScript_interface/Memory)
 - [ManuMassi/vuln_wasm](https://github.com/ManuMassi/vuln_wasm) - Collection of vulnerable WebAssembly applications (client-side and server-side) built for the study of WebAssembly security.
+
+**Related test cases:**
+
+- [WebAssembly Reconnaissance (WSTG-WASM-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/)
+- [WebAssembly Static Analysis (WSTG-WASM-02)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
+- [Bypassing Authorization Schema (WSTG-ATHZ-02)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/09-Authorization/02-Bypassing_Authorization_Schema/)
+- [Business Logic Data Validation (WSTG-BUSL-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/14-Business_Logic/01-Business_Logic_Data_Validation/)

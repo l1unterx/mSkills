@@ -1,13 +1,28 @@
 ---
 name: email-address-verification
-description: Testing for Email Address Verification (WSTG-IDNT-05) during authorized web application security assessments.
+description: "Testing for Email Address Verification (WSTG-IDNT-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Email Address Verification
 
-Source: OWASP Web Security Testing Guide, WSTG-IDNT-05 — https://wstg.owasp.org/latest/07-Identity_Management/05-Email_Address_Verification/
+> Part of **[07 Identity Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Determine what an account can do before its email address is verified.
+- Assess whether verification and email change flows bind the proof of ownership to the right address and account.
+- Determine whether an attacker can pre-create or keep access to an account that will belong to the victim.
+- Identify email address syntax that is read differently by the application and by the mail infrastructure, and whether it grants domain-based access.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-IDNT-05 — https://wstg.owasp.org/latest/07-Identity_Management/05-Email_Address_Verification/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Many applications use an email address as the main identifier of an account, and trust it for more than sending messages. A verified address may be used to reset the password, to link a single sign-on identity to an existing account, to join an organization automatically, or to get a role because the address is on a trusted domain such as `@example.com`. That trust is only justified if the application has proven that the user controls the address, and if every component that reads the address agrees on what it is.
 
@@ -20,14 +35,27 @@ Weaknesses in this area include:
 
 This test focuses on how the application proves ownership of an address and what it grants because of it. Canonicalization of identifiers such as case folding and Unicode normalization is covered in [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/), and the handling of the `email_verified` claim from an OpenID Provider in [OpenID Connect Relying Party](https://wstg.owasp.org/latest/07-Identity_Management/08-Authentication/13-OpenID_Connect_Relying_Party/).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Determine what an account can do before its email address is verified.
-- Assess whether verification and email change flows bind the proof of ownership to the right address and account.
-- Determine whether an attacker can pre-create or keep access to an account that will belong to the victim.
-- Identify email address syntax that is read differently by the application and by the mail infrastructure, and whether it grants domain-based access.
+- Registration, invitation and provisioning flows; role and group assignment.
+- Username/email enumeration via login, registration, reset and verification responses.
+- Self-service account creation and any difference between user tiers.
 
-## How to Test
+## 5. Prerequisites
+
+- At least one test account (ideally one per role) and authorization to create accounts.
+- A proxy to compare responses; a word/email list for enumeration where permitted.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Use at least two tester-controlled mailboxes on different domains, and if the application grants access by domain, a mailbox on that domain or the help of the owner to read mail sent to it. A local mail catcher such as [Mailpit](https://mailpit.axllent.org/) is useful in a lab, because it shows the exact recipient of every message the application sends. When testing a deployed application, a domain with a catch-all mailbox or an out-of-band service that records SMTP interactions, such as Burp Collaborator, shows which address a message was actually delivered to.
 
@@ -90,15 +118,38 @@ Submit variants of an address in the trusted domain that, under some parsers, po
 
 If a variant delivers the verification email to you while the application shows an address on the trusted domain, check what that address grants, such as joining the organization of `trusted.example` or getting the role mapped to its domain.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [User Registration Process](https://wstg.owasp.org/latest/07-Identity_Management/02-User_Registration_Process/)
-- [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/)
-- [Weak Password Change or Reset Functionalities](https://wstg.owasp.org/latest/07-Identity_Management/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/)
-- [OpenID Connect Relying Party](https://wstg.owasp.org/latest/07-Identity_Management/08-Authentication/13-OpenID_Connect_Relying_Party/)
-- [Host Header Injection](https://wstg.owasp.org/latest/07-Identity_Management/11-Injection/21-Host_Header_Injection/)
+- [Mailpit](https://mailpit.axllent.org/), an email testing tool that captures messages sent by an application
+- [Burp Suite](https://portswigger.net/burp), whose Collaborator records SMTP interactions
 
-## Remediation
+Supporting tools for this area: Burp Intruder/Repeater for response diffing; `ffuf` for username lists where authorized.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare responses and timing for valid vs invalid identities — small differences reveal enumeration.
+- Watch for role data in responses that the client should not control.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the oracle with a known-valid and known-invalid identity side by side.
+- For provisioning flaws, show an account reaching a state or role it should not.
+
+## 12. False Positives
+
+- Generic 'if the account exists we sent an email' responses are the secure behavior, not a finding.
+- Rate-limited or CAPTCHA-protected flows may only be partially enumerable.
+
+## 13. Common Mistakes
+
+- Creating excessive real accounts or triggering mass emails to real users.
+- Confusing a verbose error in staging with production behavior.
+
+## 14. Remediation
 
 - Do not grant anything that depends on the identity of an email address until the address is verified, including organization membership, role mapping, invitations, and linking of single sign-on identities.
 - Bind verification tokens to the account and to the exact address they were sent to, make them single-use, expire them, and invalidate them when the address changes or a new token is issued.
@@ -106,15 +157,27 @@ If a variant delivers the verification email to you while the application shows 
 - When an unverified account is claimed through its address, for example by password reset or single sign-on, end its other sessions and remove the password, identities and pending changes that were added before verification.
 - Parse email addresses with one strict parser, reject syntax that the application does not need, such as quoted local parts, comments, source routes, and encoded-words, and pass the parsed address to the mail library instead of the original input. Make domain-based decisions on that parsed address only.
 
-## Tools
+## 15. Reporting
 
-- [Mailpit](https://mailpit.axllent.org/), an email testing tool that captures messages sent by an application
-- [Burp Suite](https://portswigger.net/burp), whose Collaborator records SMTP interactions
+- **Suggested title:** Email Address Verification in `<endpoint / parameter>`
+- **Severity:** Account enumeration Low-Medium; provisioning/role flaws Medium-High depending on access gained.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-IDNT-05; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/07-Identity_Management/05-Email_Address_Verification/
 - [PortSwigger Research: Splitting the email atom: exploiting parsers to bypass access controls](https://portswigger.net/research/splitting-the-email-atom)
 - [Avinash Sudhodanan and Andrew Paverd: Pre-hijacked accounts: An Empirical Study of Security Failures in User Account Creation on the Web](https://www.usenix.org/conference/usenixsecurity22/presentation/sudhodanan)
 - [RFC 5322: Internet Message Format](https://www.rfc-editor.org/rfc/rfc5322)
 - [RFC 2047: MIME Part Three: Message Header Extensions for Non-ASCII Text](https://www.rfc-editor.org/rfc/rfc2047)
 - [OWASP Input Validation Cheat Sheet: Email Address Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html#email-address-validation)
+
+**Related test cases:**
+
+- [User Registration Process](https://wstg.owasp.org/latest/07-Identity_Management/02-User_Registration_Process/)
+- [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/)
+- [Weak Password Change or Reset Functionalities](https://wstg.owasp.org/latest/07-Identity_Management/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/)
+- [OpenID Connect Relying Party](https://wstg.owasp.org/latest/07-Identity_Management/08-Authentication/13-OpenID_Connect_Relying_Party/)
+- [Host Header Injection](https://wstg.owasp.org/latest/07-Identity_Management/11-Injection/21-Host_Header_Injection/)

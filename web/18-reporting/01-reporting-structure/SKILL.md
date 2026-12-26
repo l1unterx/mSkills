@@ -1,13 +1,23 @@
 ---
 name: reporting-structure
-description: Reporting Structure — guidance for authorized web application security assessment reporting.
+description: Reporting Structure — guidance for writing authorized web application security assessment reports (findings, structure, severity, naming).
 ---
 
 # Reporting Structure
 
-Source: OWASP Web Security Testing Guide, https://wstg.owasp.org/latest/18-Reporting/01-Reporting_Structure/
+> Reporting guidance for authorized assessments. See the [rules of engagement](../../../CLAUDE.md) and [report templates](../../../templates/).
 
-## About This Section
+## 1. Objective
+
+Communicate findings clearly, accurately and reproducibly to the client.
+
+## 2. WSTG Reference
+
+- WSTG (latest): https://wstg.owasp.org/latest/18-Reporting/01-Reporting_Structure/
+
+## 3. Guidance
+
+### About This Section
 
 This guide suggests one approach to reporting; do not treat it as a set of strict rules. When considering any recommendation below, ask yourself whether it improves your report.
 
@@ -17,9 +27,9 @@ Regardless of the audience, secure and encrypt the report so only the receiving 
 
 A good report helps your client understand your findings and reflects the quality of your technical testing. Technical testing loses its value if the client cannot understand the findings.
 
-## 1. Introduction
+### 1. Introduction
 
-### 1.1 Version Control
+#### 1.1 Version Control
 
 Track report changes, typically in a table format:
 
@@ -27,19 +37,19 @@ Track report changes, typically in a table format:
 |:-------:|-------------|------|--------|
 | 1.0 | Initial report | DD/MM/YYYY | J. Doe |
 
-### 1.2 Table of Contents
+#### 1.2 Table of Contents
 
 Include a table of contents page for the document.
 
-### 1.3 The Team
+#### 1.3 The Team
 
 List the team members and detail their expertise and qualifications.
 
-### 1.4 Scope
+#### 1.4 Scope
 
 Document the agreed boundaries and objectives of the engagement.
 
-### 1.5 Limitations
+#### 1.5 Limitations
 
 Document any limitations encountered during the engagement, such as:
 
@@ -49,11 +59,11 @@ Document any limitations encountered during the engagement, such as:
 - Lack of time.
 - Lack of access or credentials.
 
-### 1.6 Timeline
+#### 1.6 Timeline
 
 State the duration and key dates of the engagement.
 
-### 1.7 Disclaimer
+#### 1.7 Disclaimer
 
 You may want to provide a disclaimer for your service. Always consult a legal professional to create a legally binding document.
 
@@ -61,7 +71,7 @@ The following example is for illustrative purposes only. Do not use it as-is; it
 
 > This test is a "point in time" assessment, and the environment may have changed since the test was run. There is no guarantee that all possible security issues have been identified, or that new vulnerabilities have not been discovered since the test was run. As such, this report serves as a guiding document and not a warranty that it provides a full representation of the risks threatening the systems at hand.
 
-## 2. Executive Summary
+### 2. Executive Summary
 
 This section acts as the elevator pitch of the report. It provides executives with:
 
@@ -73,13 +83,13 @@ This section acts as the elevator pitch of the report. It provides executives wi
 
 Keep the summary constructive and meaningful. Avoid jargon and negative speculation. If you use figures, graphs, or illustrations, ensure they communicate the message more clearly than text alone.
 
-## 3. Findings
+### 3. Findings
 
 Write this section for the technical team. Include all information needed to understand, replicate, and resolve each vulnerability. Logical separation improves readability. For example, you might create separate sections titled "External Access" and "Internal Access".
 
 If this is a retest, add a subsection that summarizes findings from the previous test, lists the updated status of previously identified vulnerabilities, and cross-references them with the current test.
 
-### 3.1 Findings Summary
+#### 3.1 Findings Summary
 
 Provide a list of findings with their risk levels. Use a table so both executive and technical teams can scan the results quickly.
 
@@ -87,7 +97,7 @@ Provide a list of findings with their risk levels. Use a table so both executive
 |:-------:|-------|------------|
 | 1 | User Authentication Bypass | High |
 
-### 3.2 Findings Details
+#### 3.2 Findings Details
 
 Include the following information for each finding:
 
@@ -110,7 +120,7 @@ Format this section in the way that communicates your findings most clearly.
 
 Ensure each description gives engineers enough technical detail to reproduce and fix the issue.
 
-## Human Factors
+### Human Factors
 
 Human factors strongly influence the effectiveness of technical security controls. Attackers commonly exploit people through phishing, social engineering, credential reuse, and social recovery flows rather than technical weaknesses alone. Surface user-facing and process issues in your reports alongside technical findings, and recommend remediations that combine technical controls, user experience (UX) improvements, and targeted process or training changes.
 
@@ -129,7 +139,7 @@ Reporting notes:
 - Suggest concrete, prioritized remediation steps that engineers and product teams can act on.
 - Identify who in the organization should own the fix (for example, product, support, or security) and note any short-term mitigations, such as feature flags or temporary rate limits.
 
-### Reproducible Test Artifacts
+#### Reproducible Test Artifacts
 
 Include reproducible test artifacts to help developers verify fixes.
 
@@ -142,7 +152,7 @@ Examples include:
 
 These artifacts help developers quickly validate and retest vulnerabilities.
 
-## Appendices
+### Appendices
 
 Add appendices as needed, such as:
 
@@ -152,8 +162,22 @@ Add appendices as needed, such as:
     - Clean the output rather than dumping raw logs.
 - A checklist of all tests conducted, such as the [Web Security Testing Guide (WSTG) checklists](https://github.com/OWASP/wstg/tree/master/checklists), provided as attachments to the report.
 
-## References
+### References
 
+This section is not part of the suggested report format. The following links provide additional guidance on writing security reports.
+
+- [NIST SP 800-63: Digital Identity Guidelines](https://pages.nist.gov/800-63-4/) - identity proofing and authentication.
+- [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org) - relevant cheat sheets on phishing, authentication, and social engineering prevention.
+- [SANS: Tips for Creating a Strong Cybersecurity Assessment Report](https://www.sans.org/blog/tips-for-creating-a-strong-cybersecurity-assessment-report/)
+- [SANS: Writing a Penetration Testing Report](https://www.sans.org/reading-room/whitepapers/bestprac/paper/33343)
+- [Infosec Institute: The Art of Writing Penetration Test Reports](https://www.infosecinstitute.com/resources/penetration-testing/writing-penetration-testing-reports/)
+- [Dummies: How to Structure a Pen Test Report](https://www.dummies.com/article/technology/cybersecurity/how-to-structure-a-pen-test-report-270933/)
+- [Rhino Security Labs: Four Things Every Penetration Test Report Should Have](https://rhinosecuritylabs.com/penetration-testing/four-things-every-penetration-test-report/)
+
+## 4. Templates & Further Reading
+
+- [Report templates](../../../templates/)
+- WSTG page: https://wstg.owasp.org/latest/18-Reporting/01-Reporting_Structure/
 This section is not part of the suggested report format. The following links provide additional guidance on writing security reports.
 
 - [NIST SP 800-63: Digital Identity Guidelines](https://pages.nist.gov/800-63-4/) - identity proofing and authentication.

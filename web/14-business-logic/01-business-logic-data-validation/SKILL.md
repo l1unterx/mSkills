@@ -1,13 +1,28 @@
 ---
 name: business-logic-data-validation
-description: Testing for Business Logic Data Validation (WSTG-BUSL-01) during authorized web application security assessments.
+description: "Testing for Business Logic Data Validation (WSTG-BUSL-01; WSTG 4.2 WSTG-BUSL-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Business Logic Data Validation
 
-Source: OWASP Web Security Testing Guide, WSTG-BUSL-01 — https://wstg.owasp.org/latest/14-Business_Logic/01-Business_Logic_Data_Validation/
+> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify data injection points.
+- Validate that all checks are occurring on the back end and can't be bypassed.
+- Attempt to break the format of the expected data and analyze how the application is handling it.
+- Determine whether parameters that the front end restricts (type, range, set of allowed values, or relationship to other fields) are restricted again on the server.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-BUSL-01 — https://wstg.owasp.org/latest/14-Business_Logic/01-Business_Logic_Data_Validation/
+- **WSTG 4.2:** WSTG-BUSL-01 — Test Business Logic Data Validation
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 The application must ensure that only logically valid data can be entered at the front end as well as directly to the server-side of an application or system. Only verifying data on the client/front end may leave applications vulnerable to server injections through proxies or at handoffs with other systems. This is different from simply performing Boundary Value Analysis (BVA) in that it is more difficult and in most cases cannot be simply verified at the entry point, but usually requires checking some other system.
 
@@ -39,14 +54,27 @@ A profile page lets users pick an avatar. The front end always sends the image a
 
 A product review form offers a rating from one to five stars through a set of radio buttons. If the back end only checks that the value is a number, `rating=-100` or `rating=99999` is stored and skews the average score, and a value such as `rating=NaN` may break the pages that display it.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify data injection points.
-- Validate that all checks are occurring on the back end and can't be bypassed.
-- Attempt to break the format of the expected data and analyze how the application is handling it.
-- Determine whether parameters that the front end restricts (type, range, set of allowed values, or relationship to other fields) are restricted again on the server.
+- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
+- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
+- File uploads and any trust placed in client-side validation.
 
-## How to Test
+## 5. Prerequisites
+
+- A working test account and a clear understanding of the intended workflow and rules.
+- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Generic Test Method
 
@@ -73,7 +101,59 @@ For every parameter observed in the previous steps, replay the request with a mo
 
 Record which of the variations were accepted, because the impact depends on how the application uses the value afterwards and not only on whether it was rejected.
 
-## Related Test Cases
+## 8. Automated Testing
+
+- [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
+- [Burp Suite](https://portswigger.net/burp)
+
+Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare the outcome of the abused flow against the intended business rule, not a technical error.
+- Look for the application accepting states it should reject (negative totals, skipped steps).
+
+## 11. Vulnerability Verification
+
+- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
+
+## 12. False Positives
+
+- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
+
+## 13. Common Mistakes
+
+- Placing real orders / moving real money; always use test data and confirm it is non-production.
+- Describing the trick without tying it to concrete business impact.
+
+## 14. Remediation
+
+The application/system must ensure that only "logically valid" data is accepted at all input and hand off points of the application or system and data is not simply trusted once it has entered the system.
+
+- Validate every parameter on the server, even when the front end restricts it. Check the type, the range, the length, the format, and membership in the set of allowed values (preferably with an allowlist).
+- Validate relationships between fields and between the value and the state of the user, the account, or the order, and not only each value alone.
+- Reject unexpected or unknown parameters instead of silently using or ignoring them.
+- Treat data received from other systems with the same suspicion as data received from users.
+
+## 15. Reporting
+
+- **Suggested title:** Business Logic Data Validation in `<endpoint / parameter>`
+- **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-BUSL-01 / WSTG 4.2 WSTG-BUSL-01; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/01-Business_Logic_Data_Validation/
+- [OWASP Top 10 Proactive Controls (2024) C3: Validate Input and Handle Exceptions](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/)
+- [OWASP Cheat Sheet Series - Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)
+
+**Related test cases:**
 
 - All [Injection Testing](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/README/) test cases.
 - [HTTP Parameter Pollution](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/18-HTTP_Parameter_Pollution/).
@@ -83,22 +163,3 @@ Record which of the variations were accepted, because the impact depends on how 
 - [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/14-Business_Logic/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/).
 - [Session Management Schema](https://wstg.owasp.org/latest/14-Business_Logic/10-Session_Management/01-Session_Management_Schema/).
 - [Exposed Session Variables](https://wstg.owasp.org/latest/14-Business_Logic/10-Session_Management/04-Exposed_Session_Variables/).
-
-## Remediation
-
-The application/system must ensure that only "logically valid" data is accepted at all input and hand off points of the application or system and data is not simply trusted once it has entered the system.
-
-- Validate every parameter on the server, even when the front end restricts it. Check the type, the range, the length, the format, and membership in the set of allowed values (preferably with an allowlist).
-- Validate relationships between fields and between the value and the state of the user, the account, or the order, and not only each value alone.
-- Reject unexpected or unknown parameters instead of silently using or ignoring them.
-- Treat data received from other systems with the same suspicion as data received from users.
-
-## Tools
-
-- [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
-- [Burp Suite](https://portswigger.net/burp)
-
-## References
-
-- [OWASP Top 10 Proactive Controls (2024) C3: Validate Input and Handle Exceptions](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/)
-- [OWASP Cheat Sheet Series - Input Validation Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)

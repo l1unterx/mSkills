@@ -1,13 +1,28 @@
 ---
 name: weak-security-question-answer
-description: Testing for Weak Security Question Answer (WSTG-ATHN-07) during authorized web application security assessments.
+description: "Testing for Weak Security Question Answer (WSTG-ATHN-07; WSTG 4.2 WSTG-ATHN-08): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Weak Security Question Answer
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-07 — https://wstg.owasp.org/latest/08-Authentication/07-Weak_Security_Question_Answer/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Determine the complexity and how straight-forward the questions are.
+- Assess possible user answers and brute force capabilities.
+- Identify whether security questions are used at all (as an authenticator, as a recovery step, or as step-up verification) and whether they can be the sole factor for account recovery.
+- Determine whether answers can be discovered through open source intelligence (OSINT) or previously breached data.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-07 — https://wstg.owasp.org/latest/08-Authentication/07-Weak_Security_Question_Answer/
+- **WSTG 4.2:** WSTG-ATHN-08 — Testing for Weak Security Question Answer
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Often called "secret" questions and answers, security questions and answers are often used to recover forgotten passwords (see [weak password change or reset functionalities](https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/), or as extra security on top of the password.
 
@@ -41,14 +56,28 @@ The problem with having users to generate their own questions is that it allows 
 - "What is your username?"
 - "My password is S3curIty!"
 
-## Test Objectives
+## 4. Attack Surface
 
-- Determine the complexity and how straight-forward the questions are.
-- Assess possible user answers and brute force capabilities.
-- Identify whether security questions are used at all (as an authenticator, as a recovery step, or as step-up verification) and whether they can be the sole factor for account recovery.
-- Determine whether answers can be discovered through open source intelligence (OSINT) or previously breached data.
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
 
-## How to Test
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Weak Pre-generated Questions
 
@@ -94,14 +123,51 @@ The key to successfully exploiting and bypassing a weak security question scheme
 
 Assess how easily the answers could be discovered without any interaction with the application, for example from public social media profiles, public records, or data from previous breaches. Only perform this research on accounts owned by the tester, or where the rules of engagement and scope explicitly permit it. Searching for information about real users without authorization is not appropriate.
 
-## Remediation
+## 8. Automated Testing
+
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling. Always confirm automated results manually.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
 
 - Do not use security questions. Recover accounts through a verified channel (for example a time-limited link or code) or through a recovery process that preserves multi-factor authentication.
 - If security questions cannot be removed immediately, treat each answer as a low-entropy password: store only a hash, apply rate limiting and lockout, never use them as the sole recovery factor, and do not allow user-defined questions.
 - Ensure recovery fallbacks cannot be used to bypass stronger factors.
 
-## References
+## 15. Reporting
 
+- **Suggested title:** Weak Security Question Answer in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-07 / WSTG 4.2 WSTG-ATHN-08; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/07-Weak_Security_Question_Answer/
 - [The Curse of the Secret Question](https://www.schneier.com/essay-081.html)
 - [The OWASP Security Questions Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Choosing_and_Using_Security_Questions_Cheat_Sheet.html)
 - [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)

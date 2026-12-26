@@ -1,13 +1,26 @@
 ---
 name: weaker-authentication-in-alternative-channel
-description: Testing for Weaker Authentication in Alternative Channel (WSTG-ATHN-09) during authorized web application security assessments.
+description: "Testing for Weaker Authentication in Alternative Channel (WSTG-ATHN-09; WSTG 4.2 WSTG-ATHN-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Weaker Authentication in Alternative Channel
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-09 — https://wstg.owasp.org/latest/08-Authentication/09-Weaker_Authentication_in_Alternative_Channel/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify alternative authentication channels.
+- Assess the security measures used and if any bypasses exists on the alternative channels.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-09 — https://wstg.owasp.org/latest/08-Authentication/09-Weaker_Authentication_in_Alternative_Channel/
+- **WSTG 4.2:** WSTG-ATHN-10 — Testing for Weaker Authentication in Alternative Channel
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Even if the primary authentication mechanisms do not include any vulnerabilities, it may be that vulnerabilities exist in alternative legitimate authentication user channels for the same user accounts. Tests should be undertaken to identify alternative channels and, subject to test scoping, identify vulnerabilities.
 
@@ -35,18 +48,28 @@ Bear in mind the focus of this test is on alternative channels; some authenticat
 
 Even if the scope of the test does not allow the alternative channels to be tested, their existence should be documented. These may undermine the degree of assurance in the authentication mechanisms and may be a precursor to additional testing.
 
-## Example
+## 4. Attack Surface
 
-The primary website is `https://www.example.com` and authentication functions always take place on pages using TLS `https://www.example.com/myaccount/`.
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
 
-However, a separate mobile-optimized website exists that does not use TLS at all, and has a weaker password recovery mechanism `https://m.example.com/myaccount/`.
+## 5. Prerequisites
 
-## Test Objectives
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
 
-- Identify alternative authentication channels.
-- Assess the security measures used and if any bypasses exists on the alternative channels.
+## 6. Testing Methodology
 
-## How to Test
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Understand the Primary Mechanism
 
@@ -82,10 +105,50 @@ While enumerating these it is worth taking note of how session management is und
 
 Alternative channels should be mentioned in the testing report, even if they are marked as "information only" or "out of scope". In some cases the test scope might include the alternative channel (for example, because it is just another path on the target hostname), or may be added to the scope after discussion with the owners of all the channels. If testing is permitted and authorized, all the other authentication tests in this guide should then be performed, and compared against the primary channel.
 
-## Related Test Cases
+## 8. Automated Testing
 
-The test cases for all the other authentication tests should be utilized.
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling. Always confirm automated results manually.
 
-## Remediation
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
 
 Ensure a consistent authentication policy is applied across all channels so that they are equally secure.
+
+## 15. Reporting
+
+- **Suggested title:** Weaker Authentication in Alternative Channel in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-09 / WSTG 4.2 WSTG-ATHN-10; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/09-Weaker_Authentication_in_Alternative_Channel/
+
+**Related test cases:**
+
+The test cases for all the other authentication tests should be utilized.

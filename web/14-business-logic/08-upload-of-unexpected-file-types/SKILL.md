@@ -1,13 +1,31 @@
 ---
 name: upload-of-unexpected-file-types
-description: Testing for Upload of Unexpected File Types (WSTG-BUSL-08) during authorized web application security assessments.
+description: "Testing for Upload of Unexpected File Types (WSTG-BUSL-08; WSTG 4.2 WSTG-BUSL-08): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Upload of Unexpected File Types
 
-Source: OWASP Web Security Testing Guide, WSTG-BUSL-08 — https://wstg.owasp.org/latest/14-Business_Logic/08-Upload_of_Unexpected_File_Types/
+> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Verify that temporary file references remain bound to the uploading user, original field, and validated file type.
+- Determine whether expired or missing upload metadata causes the application to reject the reference or safely revalidate the underlying file.
+- Check whether references can be reused in fields with different validation requirements or by users who do not own the files.
+- Verify that file delivery does not allow untrusted content to execute under the application's origin.
+- Review the project documentation for file types that are rejected by the system.
+- Verify that the unwelcomed file types are rejected and handled safely.
+- Verify that file batch uploads are secure and do not allow any bypass against the set security measures.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-BUSL-08 — https://wstg.owasp.org/latest/14-Business_Logic/08-Upload_of_Unexpected_File_Types/
+- **WSTG 4.2:** WSTG-BUSL-08 — Test Upload of Unexpected File Types
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Many applications' business processes allow for the upload and manipulation of data that is submitted via files. But the business process must check the files and only allow certain "approved" file types. Deciding what files are "approved" is determined by the business logic and is application/system specific. The risk is that by allowing users to upload files, attackers may submit an unexpected file type that could be executed and adversely impact the application or system through attacks that may deface the site, perform remote commands, browse the system files, browse the local resources, attack other servers, or exploit the local vulnerabilities, just to name a few.
 
@@ -19,17 +37,27 @@ The application may be expecting only certain file types to be uploaded for proc
 
 Suppose a picture sharing application allows users to upload a `.gif` or `.jpg` graphic file to the site. What if an attacker is able to upload an HTML file with a `<script>` tag in it or PHP file? The system may move the file from a temporary location to the final location where the PHP code can now be executed against the application or system.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Verify that temporary file references remain bound to the uploading user, original field, and validated file type.
-- Determine whether expired or missing upload metadata causes the application to reject the reference or safely revalidate the underlying file.
-- Check whether references can be reused in fields with different validation requirements or by users who do not own the files.
-- Verify that file delivery does not allow untrusted content to execute under the application's origin.
-- Review the project documentation for file types that are rejected by the system.
-- Verify that the unwelcomed file types are rejected and handled safely.
-- Verify that file batch uploads are secure and do not allow any bypass against the set security measures.
+- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
+- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
+- File uploads and any trust placed in client-side validation.
 
-## How to Test
+## 5. Prerequisites
+
+- A working test account and a clear understanding of the intended workflow and rules.
+- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Specific Testing Method
 
@@ -75,14 +103,33 @@ Upload validation decisions must be enforced by the server, not inferred from cl
 
 Response and request tampering are testing techniques, not vulnerabilities by themselves. A client-side display change or an accepted HTTP response code alone does not establish a server-side validation bypass.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [Review Old Backup and Unreferenced Files for Sensitive Information](https://wstg.owasp.org/latest/14-Business_Logic/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/)
-- [Upload of Malicious Files](https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/)
-- [Stored Cross Site Scripting](https://wstg.owasp.org/latest/14-Business_Logic/15-Client-side/01.2-Stored_Cross_Site_Scripting/)
-- [Insecure Direct Object References](https://wstg.owasp.org/latest/14-Business_Logic/09-Authorization/04-Insecure_Direct_Object_References/)
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing. Always confirm automated results manually.
 
-## Remediation
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare the outcome of the abused flow against the intended business rule, not a technical error.
+- Look for the application accepting states it should reject (negative totals, skipped steps).
+
+## 11. Vulnerability Verification
+
+- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
+
+## 12. False Positives
+
+- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
+
+## 13. Common Mistakes
+
+- Placing real orders / moving real money; always use test data and confirm it is non-production.
+- Describing the trick without tying it to concrete business impact.
+
+## 14. Remediation
 
 Applications should accept and process only file types that their functionality is designed to handle. Enforce server-side allow lists of permitted file types and inspect the actual file contents using appropriate file type recognition or parsing. File extensions and the request `Content-Type` header are client-controlled indicators and must not be trusted as proof of a file's type. Revalidate the stored content when files are associated with application records or moved to permanent storage, particularly if their contents may have changed after the initial check.
 
@@ -94,9 +141,25 @@ Applications should accept and process only file types that their functionality 
 - Consider delivering untrusted user files from an isolated origin without application credentials, especially where active content cannot be excluded.
 - Distinguish execution in an anonymous browser context from execution in an authenticated session when assessing impact.
 
-## References
+## 15. Reporting
 
+- **Suggested title:** Upload of Unexpected File Types in `<endpoint / parameter>`
+- **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-BUSL-08 / WSTG 4.2 WSTG-BUSL-08; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/08-Upload_of_Unexpected_File_Types/
 - [OWASP - Unrestricted File Upload](https://owasp.org/www-community/vulnerabilities/Unrestricted_File_Upload)
 - [File upload security best practices: Block a malicious file upload](https://www.computerweekly.com/answer/File-upload-security-best-practices-Block-a-malicious-file-upload)
 - [Stop people uploading malicious PHP files via forms](https://stackoverflow.com/questions/602539/stop-people-uploading-malicious-php-files-via-forms)
 - [CWE-434: Unrestricted Upload of File with Dangerous Type](https://cwe.mitre.org/data/definitions/434.html)
+
+**Related test cases:**
+
+- [Review Old Backup and Unreferenced Files for Sensitive Information](https://wstg.owasp.org/latest/14-Business_Logic/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/)
+- [Upload of Malicious Files](https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/)
+- [Stored Cross Site Scripting](https://wstg.owasp.org/latest/14-Business_Logic/15-Client-side/01.2-Stored_Cross_Site_Scripting/)
+- [Insecure Direct Object References](https://wstg.owasp.org/latest/14-Business_Logic/09-Authorization/04-Insecure_Direct_Object_References/)

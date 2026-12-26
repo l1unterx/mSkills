@@ -5,6 +5,8 @@ description: Authorization — overview and test index for authorized web applic
 
 # Authorization Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/09-Authorization/
 
 ## Tests in this section
@@ -14,3 +16,9 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/09-Au
 - [03 Privilege Escalation](03-privilege-escalation/SKILL.md) — WSTG-ATHZ-03
 - [04 Insecure Direct Object References](04-insecure-direct-object-references/SKILL.md) — WSTG-ATHZ-04
 - [05 OAuth Weaknesses](05-oauth-weaknesses/SKILL.md) — WSTG-ATHZ-05
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

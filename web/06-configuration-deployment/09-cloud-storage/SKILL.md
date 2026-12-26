@@ -1,25 +1,54 @@
 ---
 name: cloud-storage
-description: Testing for Cloud Storage (WSTG-CONF-09) during authorized web application security assessments.
+description: "Testing for Cloud Storage (WSTG-CONF-09; WSTG 4.2 WSTG-CONF-11): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Cloud Storage
 
-Source: OWASP Web Security Testing Guide, WSTG-CONF-09 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Cloud_Storage/
+> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-Cloud storage services (AWS S3, Azure Blob Storage, Google Cloud Storage, and equivalents) allow web applications to store and access objects without running their own file servers. Improper access control configuration, however, may lead to the exposure of sensitive information, data tampering, or unauthorized access. By default, storage on all three major providers is private and accessible only to explicitly granted identities, but a bucket/container, or individual objects within it, can be made public - either deliberately (and too broadly) or by mistake - allowing an unauthorized user to read, upload, or modify data.
-
-Beyond bucket-level public access, this class of issue also covers: ACL/IAM policy misconfigurations that grant broader-than-intended access to specific principals; weaknesses in signed/presigned URLs used to grant time-limited access without full credentials; and object versioning/lifecycle configuration that can leave older or supposedly-deleted sensitive data recoverable, or move it into locations with weaker access controls.
-
-## Test Objectives
+## 1. Objective
 
 - Assess that the access control configuration for the storage services (bucket/container-level public access, and object/principal-level ACLs or IAM policies) is properly in place.
 - Assess whether signed/presigned URLs are scoped, time-limited, and handled appropriately.
 - Assess whether object versioning and lifecycle configuration could expose old or supposedly-removed sensitive data.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CONF-09 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Cloud_Storage/
+- **WSTG 4.2:** WSTG-CONF-11 — Test Cloud Storage
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+Cloud storage services (AWS S3, Azure Blob Storage, Google Cloud Storage, and equivalents) allow web applications to store and access objects without running their own file servers. Improper access control configuration, however, may lead to the exposure of sensitive information, data tampering, or unauthorized access. By default, storage on all three major providers is private and accessible only to explicitly granted identities, but a bucket/container, or individual objects within it, can be made public - either deliberately (and too broadly) or by mistake - allowing an unauthorized user to read, upload, or modify data.
+
+Beyond bucket-level public access, this class of issue also covers: ACL/IAM policy misconfigurations that grant broader-than-intended access to specific principals; weaknesses in signed/presigned URLs used to grant time-limited access without full credentials; and object versioning/lifecycle configuration that can leave older or supposedly-deleted sensitive data recoverable, or move it into locations with weaker access controls.
+
+## 4. Attack Surface
+
+- Web/app server, TLS, and platform defaults; admin consoles and management ports.
+- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
+- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
+
+## 5. Prerequisites
+
+- Authorization to probe infrastructure and send non-standard requests/methods.
+- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
+- Confirmation of which hosts are production vs staging.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 First, identify the bucket/container URL, typically found via references in HTTP responses (`<img>`/`<script>` tags, JS bundles, API responses) for black-box testing, or via provider console/source code/documentation for gray-box testing. Then run the same three probes against each provider: list (does the bucket/container expose its contents without authentication?), get (can a specific/guessed object be read?), and write (can an arbitrary object be uploaded or overwritten?). Test list and get even when the bucket name isn't already known; guessable and common names are covered under [Cloud Object Storage Artifacts](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/#cloud-object-storage-artifacts) rather than duplicated here.
 
@@ -91,7 +120,7 @@ Object versioning (keeping prior versions of an object after it is overwritten o
 - Review lifecycle rules that transition objects to a different storage class/tier or a different bucket/account (e.g. archival tiers, cross-region replication) - confirm the destination has equivalent access controls, since a lifecycle transition can silently move sensitive data to a location that wasn't in scope for the original access-control review.
 - Where an application relies on "delete" to remove sensitive data (e.g. for a user data-deletion request), confirm this results in actual removal (including all versions and any replicated/lifecycle-transitioned copies) rather than only removing the current version's accessibility.
 
-## Tools
+## 8. Automated Testing
 
 - [AWS CLI](https://aws.amazon.com/cli/)
 - [Azure CLI](https://learn.microsoft.com/en-us/cli/azure/) / [Azure Storage Explorer](https://azure.microsoft.com/en-us/products/storage/storage-explorer)
@@ -100,8 +129,47 @@ Object versioning (keeping prior versions of an object after it is overwritten o
 - [cloud_enum](https://github.com/initstring/cloud_enum) - multi-cloud (AWS/Azure/GCP) storage enumeration
 - [ScoutSuite](https://github.com/nccgroup/ScoutSuite) / [Prowler](https://github.com/prowler-cloud/prowler) - broader cloud security posture review, including storage ACL/IAM findings
 
-## References
+Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
+- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
+
+## 11. Vulnerability Verification
+
+- Reproduce the misconfiguration with a clean request and capture the full response.
+- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
+
+## 12. False Positives
+
+- A missing header on a redirect or static asset may not be exploitable.
+- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
+
+## 13. Common Mistakes
+
+- Enabling or changing server configuration (e.g. methods) during a test.
+- Reporting a missing header without an exploit path or context.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Cloud Storage in `<endpoint / parameter>`
+- **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CONF-09 / WSTG 4.2 WSTG-CONF-11; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Cloud_Storage/
 - [Amazon S3: General Purpose Buckets Overview](https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingBucket.html)
 - [AWS: Blocking Public Access to Your S3 Storage](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
 - [Azure: Configure Anonymous Public Read Access for Containers and Blobs](https://learn.microsoft.com/en-us/azure/storage/blobs/anonymous-read-access-configure)

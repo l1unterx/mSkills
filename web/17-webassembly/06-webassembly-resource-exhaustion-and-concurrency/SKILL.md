@@ -1,13 +1,29 @@
 ---
 name: webassembly-resource-exhaustion-and-concurrency
-description: Testing for WebAssembly Resource Exhaustion and Concurrency (WSTG-WASM-06) during authorized web application security assessments.
+description: "Testing for WebAssembly Resource Exhaustion and Concurrency (WSTG-WASM-06): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # WebAssembly Resource Exhaustion and Concurrency
 
-Source: OWASP Web Security Testing Guide, WSTG-WASM-06 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/06-WebAssembly_Resource_Exhaustion_and_Concurrency/
+> Part of **[17 WebAssembly Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Verify whether linear memory and table growth (`memory.grow`, `table.grow`) are bounded by explicit maximum limits and host resource caps.
+- Test whether long-running loops or algorithmic complexity in Wasm exports can starve browser threads or server-side runtimes lacking fuel metering or epoch interruption.
+- Assess platforms that compile user-supplied Wasm modules for compilation-time and memory-usage exhaustion (compilation bombs).
+- Identify TOCTOU race conditions, unsynchronized shared-state mutations, and unbounded wait deadlocks in multi-threaded modules using `SharedArrayBuffer`.
+- Audit `COOP`, `COEP`, and Cross-Origin Resource Policy (CORP) headers deployed to enable Wasm threads for unintended cross-origin exposure.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-WASM-06 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/06-WebAssembly_Resource_Exhaustion_and_Concurrency/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 WebAssembly (Wasm) executes at near-native speed inside browsers, Node.js, and server-side or edge WebAssembly System Interface (WASI) runtimes. While the Wasm sandbox restricts unauthorized host access, it does not automatically enforce Central Processing Unit (CPU) time quotas, compilation budgets, or strict memory ceilings unless the host explicitly configures them. Furthermore, multi-threaded Wasm workloads built with the WebAssembly threads proposal share a single linear memory buffer (`SharedArrayBuffer`) across workers, introducing concurrency hazards that do not exist in single-threaded modules.
 
@@ -21,15 +37,26 @@ Weak resource governance and unsafe concurrency patterns in Wasm deployments can
 
 This test case provides a methodology for testing resource limits, compilation resilience, shared-memory concurrency, and cross-origin isolation configurations.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Verify whether linear memory and table growth (`memory.grow`, `table.grow`) are bounded by explicit maximum limits and host resource caps.
-- Test whether long-running loops or algorithmic complexity in Wasm exports can starve browser threads or server-side runtimes lacking fuel metering or epoch interruption.
-- Assess platforms that compile user-supplied Wasm modules for compilation-time and memory-usage exhaustion (compilation bombs).
-- Identify TOCTOU race conditions, unsynchronized shared-state mutations, and unbounded wait deadlocks in multi-threaded modules using `SharedArrayBuffer`.
-- Audit `COOP`, `COEP`, and Cross-Origin Resource Policy (CORP) headers deployed to enable Wasm threads for unintended cross-origin exposure.
+- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
+- Memory handling, host-exposed capabilities, and resource/concurrency limits.
 
-## How to Test
+## 5. Prerequisites
+
+- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
+- The module(s) retrieved from the target and authorization for dynamic analysis.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Note: This test case builds on the section enumeration and runtime hooking techniques covered in [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/) and [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/).
 
@@ -137,12 +164,38 @@ Because `COEP: require-corp` blocks cross-origin subresources unless they opt in
 - Browser versus server-side impact: In a browser, CPU or memory exhaustion primarily impacts the local user's tab (unless triggered persistently via stored input for other visitors). On multi-tenant server-side and edge Wasm platforms, missing execution or memory limits represent a high-severity availability risk affecting all tenants sharing the host.
 - Deterministic versus probabilistic testing: TOCTOU race conditions on `SharedArrayBuffer` are timing-sensitive and may require repeated concurrent runs or artificial latency (such as DevTools CPU throttling) to reproduce reliably.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
-- [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/)
+- [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - `wasm-objdump` and `wasm2wat` for inspecting declared memory/table limits, `shared` flags, `memory.grow`, and atomic instructions.
+- [Chrome DevTools](https://developer.chrome.com/docs/devtools/wasm/) and [Firefox DevTools](https://firefox-source-docs.mozilla.org/devtools-user/) - Monitoring memory growth, CPU throttling to widen race windows, and inspecting `COOP`/`COEP`/`CORP` response headers.
+- [Wasmtime](https://github.com/bytecodealliance/wasmtime) - Runs a module with fuel metering (`-W fuel=N`), a wall-clock timeout that uses epoch interruption (`-W timeout=10s`) or a memory cap (`-W max-memory-size=N`) for testing resource-bounded Wasm execution; embedders set the same limits through the `Config` and `StoreLimits` APIs.
 
-## Remediation
+Supporting tools for this area: `wabt` (`wasm2wat`, `wasm-objdump`), `twiggy`, browser DevTools (wasm debugging), fuzzing harnesses.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
+- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
+
+## 12. False Positives
+
+- Obfuscated or large modules are not vulnerabilities by themselves.
+- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
+
+## 13. Common Mistakes
+
+- Analyzing only static WAT without confirming runtime behavior.
+- Running untrusted modules outside an isolated environment.
+
+## 14. Remediation
 
 - Always define conservative `maximum` page and table limits in `WebAssembly.Memory` and `WebAssembly.Table` descriptors, and enforce host-level memory caps (such as `StoreLimits` in Wasmtime) for server-side workloads.
 - Offload long-running browser Wasm workloads to dedicated Web Workers so they cannot freeze the main UI thread, and enforce timeouts via `Worker.terminate()`.
@@ -151,16 +204,24 @@ Because `COEP: require-corp` blocks cross-origin subresources unless they opt in
 - Copy validated input data out of `SharedArrayBuffer` into private, non-shared memory (or pass immutable copies) before acting on it to eliminate TOCTOU windows. Use atomic operations (`i32.atomic.*` / `Atomics`) for shared synchronization primitives, and apply an appropriate synchronization protocol (such as a lock or sequence counter) where compound operations or multi-field state updates require consistency across multiple values, since atomic operations alone do not make multi-step or cross-field updates safe. Enforce bounded timeouts on worker-side `memory.atomic.wait` and `Atomics.wait` calls (using `Atomics.waitAsync` on the main thread) so faulted threads cannot deadlock the worker pool or throw runtime errors.
 - Apply `Cross-Origin-Resource-Policy: cross-origin` only to genuinely public static assets (rather than blanket-applying it or loosening CORS on authenticated endpoints) when enabling `COOP`/`COEP`, and never execute untrusted Wasm workloads in the same origin or process as sensitive authenticated data.
 
-## Tools
+## 15. Reporting
 
-- [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - `wasm-objdump` and `wasm2wat` for inspecting declared memory/table limits, `shared` flags, `memory.grow`, and atomic instructions.
-- [Chrome DevTools](https://developer.chrome.com/docs/devtools/wasm/) and [Firefox DevTools](https://firefox-source-docs.mozilla.org/devtools-user/) - Monitoring memory growth, CPU throttling to widen race windows, and inspecting `COOP`/`COEP`/`CORP` response headers.
-- [Wasmtime](https://github.com/bytecodealliance/wasmtime) - Runs a module with fuel metering (`-W fuel=N`), a wall-clock timeout that uses epoch interruption (`-W timeout=10s`) or a memory cap (`-W max-memory-size=N`) for testing resource-bounded Wasm execution; embedders set the same limits through the `Config` and `StoreLimits` APIs.
+- **Suggested title:** WebAssembly Resource Exhaustion and Concurrency in `<endpoint / parameter>`
+- **Severity:** Memory corruption / host-boundary breaks can be High; recon/static findings Informational-Low.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-WASM-06; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/17-WebAssembly_Testing/06-WebAssembly_Resource_Exhaustion_and_Concurrency/
 - [MDN Web Docs: `SharedArrayBuffer` and Cross-Origin Isolation](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/SharedArrayBuffer)
 - [MDN Web Docs: Cross-Origin-Opener-Policy (COOP)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy)
 - [MDN Web Docs: Cross-Origin-Embedder-Policy (COEP)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy)
 - [WebAssembly Threads Proposal](https://github.com/WebAssembly/threads/blob/main/proposals/threads/Overview.md)
 - [Wasmtime Documentation: Security and Resource Limits](https://docs.wasmtime.dev/security.html)
+
+**Related test cases:**
+
+- [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
+- [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/)

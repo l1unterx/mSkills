@@ -1,13 +1,25 @@
 ---
 name: conduct-search-engine-reconnaissance-for-information-leakage
-description: Testing for Conduct Search Engine Reconnaissance for Information Leakage (WSTG-INFO-01) during authorized web application security assessments.
+description: "Testing for Conduct Search Engine Reconnaissance for Information Leakage (WSTG-INFO-01; WSTG 4.2 WSTG-INFO-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Conduct Search Engine Reconnaissance for Information Leakage
 
-Source: OWASP Web Security Testing Guide, WSTG-INFO-01 — https://wstg.owasp.org/latest/05-Information_Gathering/01-Conduct_Search_Engine_Reconnaissance_for_Information_Leakage/
+> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify what sensitive design and configuration information of the application, system, or organization is exposed directly (on the organization's site) or indirectly (via third-party services).
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INFO-01 — https://wstg.owasp.org/latest/05-Information_Gathering/01-Conduct_Search_Engine_Reconnaissance_for_Information_Leakage/
+- **WSTG 4.2:** WSTG-INFO-01 — Conduct Search Engine Discovery Reconnaissance for Information Leakage
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 In order for search engines to work, computer programs (or `robots`) regularly fetch data (referred to as [crawling](https://en.wikipedia.org/wiki/Web_crawler)) from billions of pages on the web. These programs find web content and functionality by following links from other pages, or by looking at sitemaps. If a site uses a special file called `robots.txt` to list pages that it does not want search engines to fetch, then the pages listed there will be ignored. This is a basic overview - Google offers a more in-depth explanation of [how a search engine works](https://support.google.com/webmasters/answer/70897?hl=en).
 
@@ -15,11 +27,28 @@ Testers can use search engines to perform reconnaissance on sites and web applic
 
 Once a search engine robot has completed crawling, it commences indexing the web content based on tags and associated attributes, such as `<TITLE>`, in order to return relevant search results. If the `robots.txt` file is not updated during the lifetime of the site, and in-line HTML meta tags that instruct robots not to index content have not been used, then it is possible for indices to contain web content not intended to be included by the owners. Site owners may use the previously mentioned `robots.txt`, HTML meta tags, authentication, and tools provided by search engines to remove such content.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify what sensitive design and configuration information of the application, system, or organization is exposed directly (on the organization's site) or indirectly (via third-party services).
+- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
+- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
+- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
 
-## How to Test
+## 5. Prerequisites
+
+- A defined, authorized scope (which hosts, domains and IP ranges are in play).
+- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
+- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Use a search engine to search for potentially sensitive information. This may include:
 
@@ -175,20 +204,48 @@ Some categories of dorks available on this database include:
 - Files containing passwords
 - Sensitive Online Shopping Info
 
-## OSINT Correlation Tools
+## 8. Automated Testing
 
-Beyond individual search engines, testers can use dedicated OSINT frameworks to correlate and visualize relationships between discovered entities:
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery). Always confirm automated results manually.
 
-[Maltego](https://maltego.com) is an industry-standard OSINT and link analysis platform that maps relationships between domains, IP addresses, email addresses, and organizations through automated data transforms. Testers use it to visualize an organization's attack surface by pivoting from a single entity to discover related infrastructure and associated data points. A free Community Edition is available for non-commercial use.
+## 9. Practical Examples
 
-Additional modern OSINT tools commonly used alongside search-engine reconnaissance include:
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
 
-- [theHarvester](https://github.com/laramies/theHarvester): Emails, subdomains and names Harvester - OSINT.
-- [Amass](https://github.com/owasp-amass/amass) (passive mode): In-depth attack surface mapping and asset discovery.
-- [subfinder](https://github.com/projectdiscovery/subfinder): Fast passive subdomain enumeration tool.
+## 10. Response Analysis
 
-## Remediation
+- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
+- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
+
+## 11. Vulnerability Verification
+
+- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
+- Record the exact URL, request and response that prove the exposure.
+
+## 12. False Positives
+
+- Default/placeholder pages and intentionally public files are not findings.
+- A version string in a header may be deliberately faked or set by a proxy.
+
+## 13. Common Mistakes
+
+- Going out of scope while pivoting through discovered subdomains or third parties.
+- Reporting discovery (an open directory) as impact without showing what it exposes.
+
+## 14. Remediation
 
 Carefully consider the sensitivity of design and configuration information before it is posted online.
 
 Periodically review the sensitivity of existing design and configuration information that is posted online.
+
+## 15. Reporting
+
+- **Suggested title:** Conduct Search Engine Reconnaissance for Information Leakage in `<endpoint / parameter>`
+- **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INFO-01 / WSTG 4.2 WSTG-INFO-01; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/01-Conduct_Search_Engine_Reconnaissance_for_Information_Leakage/

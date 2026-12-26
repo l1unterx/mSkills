@@ -1,13 +1,26 @@
 ---
 name: http-parameter-pollution
-description: Testing for HTTP Parameter Pollution (WSTG-INJT-18) during authorized web application security assessments.
+description: "Testing for HTTP Parameter Pollution (WSTG-INJT-18; WSTG 4.2 WSTG-INPV-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # HTTP Parameter Pollution
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-18 — https://wstg.owasp.org/latest/11-Injection/18-HTTP_Parameter_Pollution/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the back end and the parsing method used.
+- Assess injection points and try bypassing input filters using HPP.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-18 — https://wstg.owasp.org/latest/11-Injection/18-HTTP_Parameter_Pollution/
+- **WSTG 4.2:** WSTG-INPV-04 — Testing for HTTP Parameter Pollution
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 HTTP Parameter Pollution tests the application's response to receiving multiple HTTP parameters with the same name; for example, if the parameter `username` is included in the GET or POST parameters twice.
 
@@ -60,12 +73,28 @@ A parser that returns an array can also cause type confusion: code that expects 
 
 Behaviors for other servers and older platforms vary; always confirm on the system under test. Historical research on this topic includes AppSec EU 2009 (Carettoni & di Paola).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the back end and the parsing method used.
-- Assess injection points and try bypassing input filters using HPP.
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Whether a specific page or API endpoint is vulnerable to HPP will depend on the interaction between multiple components, including the application, the web server, the web application firewall and any middleware. Where these vary for different parts of an application (such as a microservice architecture), this can result in some parts of the application being vulnerable and not others.
 
@@ -160,7 +189,40 @@ Similarly to server-side HPP, pollute each HTTP parameter with `%26HPP_TEST` and
 
 In particular, pay attention to responses having HPP vectors within `data`, `src`, `href` attributes or form actions. Again, whether or not this default behavior reveals a potential vulnerability depends on the specific input validation, filtering, and application business logic. This can also affect query string parameters used in `XMLHttpRequest` (XHR), `fetch`, and runtime attribute creation.
 
-## Remediation
+## 8. Automated Testing
+
+- [ZAP Passive/Active Scanners](https://www.zaproxy.org)
+- [Burp Suite](https://portswigger.net/burp), to repeat parameters and compare how each layer handles them
+- [Param Miner](https://github.com/PortSwigger/param-miner), a Burp Suite extension that guesses hidden parameters, including in JSON bodies
+- [Arjun](https://github.com/s0md3v/Arjun), a command-line tool that discovers hidden HTTP parameters
+
+Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+## 11. Vulnerability Verification
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+## 12. False Positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+## 13. Common Mistakes
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+## 14. Remediation
 
 - Read each parameter from one explicit source, such as the query string or the body, rather than from a merged collection.
 - Where a single value is expected, reject requests that contain the parameter more than once, or that contain an array or object instead of a string.
@@ -168,15 +230,17 @@ In particular, pay attention to responses having HPP vectors within `data`, `src
 - Make sure that proxies, web application firewalls, and the application parse duplicate parameters in the same way.
 - Encode user input when building query strings and paths for requests to other services, using the URL and parameter builders of the HTTP client rather than string concatenation, and build JSON bodies with a serializer.
 
-## Tools
+## 15. Reporting
 
-- [ZAP Passive/Active Scanners](https://www.zaproxy.org)
-- [Burp Suite](https://portswigger.net/burp), to repeat parameters and compare how each layer handles them
-- [Param Miner](https://github.com/PortSwigger/param-miner), a Burp Suite extension that guesses hidden parameters, including in JSON bodies
-- [Arjun](https://github.com/s0md3v/Arjun), a command-line tool that discovers hidden HTTP parameters
+- **Suggested title:** HTTP Parameter Pollution in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-18 / WSTG 4.2 WSTG-INPV-04; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/18-HTTP_Parameter_Pollution/
 ### Whitepapers
 
 - [HTTP Parameter Pollution - Luca Carettoni, Stefano di Paola](https://www.acunetix.com/websitesecurity/HTTP-Parameter-Pollution-WhitePaper.pdf)

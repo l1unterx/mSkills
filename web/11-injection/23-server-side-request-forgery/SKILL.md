@@ -1,23 +1,52 @@
 ---
 name: server-side-request-forgery
-description: Testing for Server-Side Request Forgery (WSTG-INJT-23) during authorized web application security assessments.
+description: "Testing for Server-Side Request Forgery (WSTG-INJT-23; WSTG 4.2 WSTG-INPV-19): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Server-Side Request Forgery
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-23 — https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-Web applications often interact with internal or external resources. While you may expect that only the intended resource will be handling the data you send, improperly handled data may create a situation where injection attacks are possible. One type of injection attack is called Server-side Request Forgery (SSRF). A successful SSRF attack can grant the attacker access to restricted actions, internal services, or internal files within the application or the organization. In some cases, it can even lead to Remote Code Execution (RCE).
-
-## Test Objectives
+## 1. Objective
 
 - Identify SSRF injection points.
 - Test if the injection points are exploitable.
 - Assess the severity of the vulnerability.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-23 — https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/
+- **WSTG 4.2:** WSTG-INPV-19 — Testing for Server-Side Request Forgery
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+Web applications often interact with internal or external resources. While you may expect that only the intended resource will be handling the data you send, improperly handled data may create a situation where injection attacks are possible. One type of injection attack is called Server-side Request Forgery (SSRF). A successful SSRF attack can grant the attacker access to restricted actions, internal services, or internal files within the application or the organization. In some cases, it can even lead to Remote Code Execution (RCE).
+
+## 4. Attack Surface
+
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
+
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 When testing for SSRF, you attempt to make the targeted server inadvertently load or save content that could be malicious. The most common test is for local and remote file inclusion. There is also another facet to SSRF: a trust relationship that often arises where the application server is able to interact with other back-end systems that are not directly reachable by users. These back-end systems often have non-routable private IP addresses or are restricted to certain hosts. Since they are protected by the network topology, they often lack more sophisticated controls. These internal systems often contain sensitive data or functionality.
 
@@ -195,16 +224,38 @@ Even when an application validates the initial URL and resolves its IP address, 
 
 For additional payloads and bypass techniques, see the [references](#references) section.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [Directory Traversal and File Include](https://wstg.owasp.org/latest/11-Injection/09-Authorization/01-Directory_Traversal_File_Include/)
-- [File Inclusion](https://wstg.owasp.org/latest/11-Injection/05.1-File_Inclusion/)
-- [DNS Rebinding](https://wstg.owasp.org/latest/11-Injection/15-Client-side/19-DNS_Rebinding/)
-- [Inbound Webhooks](https://wstg.owasp.org/latest/11-Injection/16-API_Testing/09-Inbound_Webhooks/)
-- [Unsafe Consumption of APIs](https://wstg.owasp.org/latest/11-Injection/16-API_Testing/11-Unsafe_Consumption_of_APIs/)
-- [GraphQL](https://wstg.owasp.org/latest/11-Injection/16-API_Testing/08-GraphQL/)
+- [Burp Suite](https://portswigger.net/burp) with Burp Collaborator, or [interactsh](https://github.com/projectdiscovery/interactsh), to detect blind SSRF through out-of-band callbacks
+- [SSRFmap](https://github.com/swisskyrepo/SSRFmap), to automate SSRF exploitation against common internal services and cloud metadata endpoints
 
-## Remediation
+Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+## 11. Vulnerability Verification
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+## 12. False Positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+## 13. Common Mistakes
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+## 14. Remediation
 
 SSRF is difficult to defeat with blocklists alone; prefer an allowlist of permitted schemes, hosts, and ports wherever possible. When the application must fetch user-supplied URLs:
 
@@ -215,13 +266,17 @@ SSRF is difficult to defeat with blocklists alone; prefer an allowlist of permit
 
 For more on SSRF prevention, read the [Server Side Request Forgery Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
 
-## Tools
+## 15. Reporting
 
-- [Burp Suite](https://portswigger.net/burp) with Burp Collaborator, or [interactsh](https://github.com/projectdiscovery/interactsh), to detect blind SSRF through out-of-band callbacks
-- [SSRFmap](https://github.com/swisskyrepo/SSRFmap), to automate SSRF exploitation against common internal services and cloud metadata endpoints
+- **Suggested title:** Server-Side Request Forgery in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-23 / WSTG 4.2 WSTG-INPV-19; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/
 - [swisskyrepo: SSRF Payloads](https://github.com/swisskyrepo/PayloadsAllTheThings/tree/master/Server%20Side%20Request%20Forgery)
 - [Reading Internal Files Using SSRF Vulnerability](https://medium.com/@neerajedwards/reading-internal-files-using-ssrf-vulnerability-703c5706eefb)
 - [Abusing the AWS Metadata Service Using SSRF Vulnerabilities](https://blog.christophetd.fr/abusing-aws-metadata-service-using-ssrf-vulnerabilities/)
@@ -237,3 +292,12 @@ For more on SSRF prevention, read the [Server Side Request Forgery Prevention Ch
 - [OWASP Top 10 for Large Language Model Applications (LLM01: Prompt Injection and LLM06: Excessive Agency)](https://owasp.org/www-project-top-10-for-large-language-model-applications/)
 - [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
 - [OWASP AI Testing Guide](https://owasp.org/projects/ai-testing-guide)
+
+**Related test cases:**
+
+- [Directory Traversal and File Include](https://wstg.owasp.org/latest/11-Injection/09-Authorization/01-Directory_Traversal_File_Include/)
+- [File Inclusion](https://wstg.owasp.org/latest/11-Injection/05.1-File_Inclusion/)
+- [DNS Rebinding](https://wstg.owasp.org/latest/11-Injection/15-Client-side/19-DNS_Rebinding/)
+- [Inbound Webhooks](https://wstg.owasp.org/latest/11-Injection/16-API_Testing/09-Inbound_Webhooks/)
+- [Unsafe Consumption of APIs](https://wstg.owasp.org/latest/11-Injection/16-API_Testing/11-Unsafe_Consumption_of_APIs/)
+- [GraphQL](https://wstg.owasp.org/latest/11-Injection/16-API_Testing/08-GraphQL/)

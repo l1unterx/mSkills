@@ -1,13 +1,26 @@
 ---
 name: weak-lock-out-mechanism
-description: Testing for Weak Lock Out Mechanism (WSTG-ATHN-02) during authorized web application security assessments.
+description: "Testing for Weak Lock Out Mechanism (WSTG-ATHN-02; WSTG 4.2 WSTG-ATHN-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Weak Lock Out Mechanism
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-02 — https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Evaluate the account lockout mechanism's ability to mitigate brute force password guessing.
+- Evaluate the unlock mechanism's resistance to unauthorized account unlocking.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-02 — https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/
+- **WSTG 4.2:** WSTG-ATHN-03 — Testing for Weak Lock Out Mechanism
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Account lockout mechanisms are used to mitigate brute force attacks. Some of the attacks that can be defeated by using lockout mechanism:
 
@@ -19,12 +32,28 @@ Account lockout mechanisms require a balance between protecting accounts from un
 
 Despite it being easy to conduct brute force attacks, the result of a successful attack is dangerous as the attacker will have full access on the user account and with it all the functionality and services they have access to.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Evaluate the account lockout mechanism's ability to mitigate brute force password guessing.
-- Evaluate the unlock mechanism's resistance to unauthorized account unlocking.
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
 
-## How to Test
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Credential Stuffing and Distributed Brute Force
 
@@ -114,7 +143,41 @@ To evaluate the unlock mechanism's resistance to unauthorized account unlocking,
 
 Keep in mind an unlock mechanism should only be used for unlocking accounts. It is not the same as a password recovery mechanism, yet could follow the same security practices.
 
-## Remediation
+## 8. Automated Testing
+
+- Burp Suite Intruder
+- Zed Attack Proxy (ZAP) Fuzzer
+- Hydra
+- ffuf
+- Custom scripts using proxy rotation (for example, Python with requests and proxy lists)
+
+Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
 
 Apply account unlock mechanisms depending on the risk level. In order from lowest to highest assurance:
 
@@ -136,15 +199,16 @@ Factors to consider when implementing an account lockout mechanism:
     2. After a period of time: What is the lockout duration? Is this sufficient for the application being protected? For example, a five to 30 minute lockout duration may be a good compromise between mitigating brute force attacks and inconveniencing valid users.
     3. Via a self-service mechanism: As stated before, this self-service mechanism must be secure enough to avoid that the attacker can unlock accounts himself.
 
-## Tools
+## 15. Reporting
 
-- Burp Suite Intruder
-- Zed Attack Proxy (ZAP) Fuzzer
-- Hydra
-- ffuf
-- Custom scripts using proxy rotation (for example, Python with requests and proxy lists)
+- **Suggested title:** Weak Lock Out Mechanism in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-02 / WSTG 4.2 WSTG-ATHN-03; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/
 - See the OWASP article on [Brute Force](https://owasp.org/www-community/attacks/Brute_force_attack) Attacks.
 - [Forgot Password CS](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html).

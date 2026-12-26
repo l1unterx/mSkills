@@ -1,13 +1,28 @@
 ---
 name: webassembly-reconnaissance
-description: Testing for WebAssembly Reconnaissance (WSTG-WASM-01) during authorized web application security assessments.
+description: "Testing for WebAssembly Reconnaissance (WSTG-WASM-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # WebAssembly Reconnaissance
 
-Source: OWASP Web Security Testing Guide, WSTG-WASM-01 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/
+> Part of **[17 WebAssembly Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Find all WebAssembly modules loaded by the target application, including those not named `.wasm`, compressed, lazy-loaded, loaded through `fetch`, and manual instantiation, or embedded in JavaScript.
+- Identify the compiler toolchain and source language (such as C/C++, Rust, Go, or .NET) from section metadata, imports, exports, and glue code.
+- Detect exposed debugging artifacts: source maps, DWARF information, and the `name` custom section.
+- Map the infrastructure attack surface by extracting embedded URLs, API endpoints, and internal hostnames or IP addresses.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-WASM-01 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 WebAssembly (Wasm) is a binary instruction format delivered to the browser as a compiled module. Because it is not human-readable at first glance, it is often treated as opaque and therefore safer than JavaScript. In practice, just like traditional desktop binaries, Wasm modules can be located, fingerprinted, and analyzed.
 
@@ -17,14 +32,26 @@ This phase only collects information about the target. It deliberately stops bef
 
 This chapter focuses on browser-delivered Wasm modules. Reconnaissance of Wasm running outside the browser (WASI runtimes, edge or serverless platforms) differs, because modules are usually not served to the client and must be obtained through other means. See the [WebAssembly Testing Overview](https://wstg.owasp.org/latest/17-WebAssembly_Testing/00-WebAssembly_Testing_Overview/) for the distinction.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Find all WebAssembly modules loaded by the target application, including those not named `.wasm`, compressed, lazy-loaded, loaded through `fetch`, and manual instantiation, or embedded in JavaScript.
-- Identify the compiler toolchain and source language (such as C/C++, Rust, Go, or .NET) from section metadata, imports, exports, and glue code.
-- Detect exposed debugging artifacts: source maps, DWARF information, and the `name` custom section.
-- Map the infrastructure attack surface by extracting embedded URLs, API endpoints, and internal hostnames or IP addresses.
+- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
+- Memory handling, host-exposed capabilities, and resource/concurrency limits.
 
-## How to Test
+## 5. Prerequisites
+
+- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
+- The module(s) retrieved from the target and authorization for dynamic analysis.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Locating WebAssembly Modules
 
@@ -227,19 +254,7 @@ The raw data segments can also be dumped for manual review with `wasm-objdump -s
 
 (Note: Extracting actual credentials, tokens, and cryptographic keys from the binary is outside the scope of reconnaissance.)
 
-## Related Test Cases
-
-- [WebAssembly Testing Overview](https://wstg.owasp.org/latest/17-WebAssembly_Testing/00-WebAssembly_Testing_Overview/)
-- [Review Web Page Content for Information Leakage (WSTG-INFO-05)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/)
-
-## Remediation
-
-- Do not ship source maps, DWARF data, or split debug files to production. Keep debugging and symbol information in a restricted symbol server or other controlled environment.
-- Remove unnecessary debugging and build metadata from release builds. For example, `wasm-strip` (WABT) removes all custom sections, and `wasm-opt --strip-debug --strip-producers` (Binaryen) removes debug information and the `producers` section. Configure the compiler and linker to produce stripped release artifacts where supported.
-- Do not hardcode internal hostnames, IP addresses, credentials, or sensitive endpoints in client-delivered modules. Treat anything delivered to the browser as public.
-- Serve Wasm with the correct `application/wasm` MIME type, and verify that source maps, debug artifacts, and other non-production build files are not publicly accessible.
-
-## Tools
+## 8. Automated Testing
 
 - [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - Includes `wasm-objdump` for listing sections, imports, exports, and names, and `wasm-strip`. Also provides `wasm2wat` and `wasm-decompile`, which belong to later analysis phases.
 - [wasm-tools](https://github.com/bytecodealliance/wasm-tools) - Bytecode Alliance toolkit with a section and structure dump (`wasm-tools objdump`) and a parser that can serve as an alternative to WABT.
@@ -247,10 +262,56 @@ The raw data segments can also be dumped for manual review with `wasm-objdump -s
 - [WASM-Hunter](https://github.com/Galaxy-sc/WASM-Hunter) - Static analysis tool for Attack Surface Mapping and fast-path compiler detection, with direct remote URL scanning.
 - `strings`, `od`, `file`, `grep` - Generic utilities sufficient for header checks and basic string extraction.
 
-## References
+Supporting tools for this area: `wabt` (`wasm2wat`, `wasm-objdump`), `twiggy`, browser DevTools (wasm debugging), fuzzing harnesses.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
+- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
+
+## 12. False Positives
+
+- Obfuscated or large modules are not vulnerabilities by themselves.
+- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
+
+## 13. Common Mistakes
+
+- Analyzing only static WAT without confirming runtime behavior.
+- Running untrusted modules outside an isolated environment.
+
+## 14. Remediation
+
+- Do not ship source maps, DWARF data, or split debug files to production. Keep debugging and symbol information in a restricted symbol server or other controlled environment.
+- Remove unnecessary debugging and build metadata from release builds. For example, `wasm-strip` (WABT) removes all custom sections, and `wasm-opt --strip-debug --strip-producers` (Binaryen) removes debug information and the `producers` section. Configure the compiler and linker to produce stripped release artifacts where supported.
+- Do not hardcode internal hostnames, IP addresses, credentials, or sensitive endpoints in client-delivered modules. Treat anything delivered to the browser as public.
+- Serve Wasm with the correct `application/wasm` MIME type, and verify that source maps, debug artifacts, and other non-production build files are not publicly accessible.
+
+## 15. Reporting
+
+- **Suggested title:** WebAssembly Reconnaissance in `<endpoint / parameter>`
+- **Severity:** Memory corruption / host-boundary breaks can be High; recon/static findings Informational-Low.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-WASM-01; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/
 - [WebAssembly Specification: Custom Sections and the Name Section](https://webassembly.github.io/spec/core/appendix/custom.html)
 - [WebAssembly tool-conventions: Debugging (sourceMappingURL, external_debug_info, DWARF)](https://github.com/WebAssembly/tool-conventions/blob/main/Debugging.md)
 - [WebAssembly tool-conventions: Producers Section](https://github.com/WebAssembly/tool-conventions/blob/main/ProducersSection.md)
 - [WebAssembly DWARF Debugging Standard](https://yurydelendik.github.io/webassembly-dwarf/)
 - [Emscripten Settings Reference: SINGLE_FILE_BINARY_ENCODE](https://emscripten.org/docs/tools_reference/settings_reference.html#single-file-binary-encode)
+
+**Related test cases:**
+
+- [WebAssembly Testing Overview](https://wstg.owasp.org/latest/17-WebAssembly_Testing/00-WebAssembly_Testing_Overview/)
+- [Review Web Page Content for Information Leakage (WSTG-INFO-05)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/)

@@ -1,13 +1,27 @@
 ---
 name: review-web-page-content-for-information-leakage
-description: Testing for Review Web Page Content for Information Leakage (WSTG-INFO-05) during authorized web application security assessments.
+description: "Testing for Review Web Page Content for Information Leakage (WSTG-INFO-05; WSTG 4.2 WSTG-INFO-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Review Web Page Content for Information Leakage
 
-Source: OWASP Web Security Testing Guide, WSTG-INFO-05 — https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/
+> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Review web page comments, metadata, and redirect bodies to find any information leakage.
+- Gather JavaScript files and review the JS code to better understand the application and to find any information leakage.
+- Identify if source map files or other front-end debug files exist.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INFO-05 — https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/
+- **WSTG 4.2:** WSTG-INFO-05 — Review Webpage Content for Information Leakage
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 It is very common, and even recommended, for programmers to include detailed comments and metadata on their source code. However, comments and metadata included in the HTML code might reveal internal information that should not be available to potential attackers. Comments and metadata review should be done in order to determine if any information is being leaked. Additionally some applications may leak information in the body of redirect responses.
 
@@ -15,13 +29,28 @@ For modern web apps, the use of client-side JavaScript for the front end is beco
 
 For large web applications, performance issues are a big concern to programmers. Programmers have used different methods to optimize front-end performance, including Syntactically Awesome Style Sheets (Sass), Sassy CSS (SCSS), and webpack. Using these technologies, front-end code will sometimes become harder to understand and difficult to debug, and because of it, programmers often deploy source map files for debugging purposes. A "source map" is a special file that connects a minified/uglified version of an asset (CSS or JavaScript) to the original authored version. Programmers are still debating whether or not to bring source map files to the production environment. However, it is undeniable that source map files or files for debugging if released to the production environment will make their source more human-readable. It can make it easier for attackers to find vulnerabilities from the front end or collect sensitive information from it. JavaScript code review should be done in order to determine if any debug files are exposed from the front end. Depending on the context and sensitivity of the project, a security expert should decide whether the files should exist in the production environment or not.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Review web page comments, metadata, and redirect bodies to find any information leakage.
-- Gather JavaScript files and review the JS code to better understand the application and to find any information leakage.
-- Identify if source map files or other front-end debug files exist.
+- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
+- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
+- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
 
-## How to Test
+## 5. Prerequisites
+
+- A defined, authorized scope (which hosts, domains and IP ranges are in play).
+- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
+- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Review Web Page Comments and Metadata
 
@@ -211,7 +240,7 @@ Check metadata fields such as:
 - Creation Tool
 - Library Version
 
-## Tools
+## 8. Automated Testing
 
 - [wget](https://www.gnu.org/software/wget)
 - Browser "view source" function
@@ -230,8 +259,47 @@ Check metadata fields such as:
 - [Google Maps API Scanner](https://github.com/ozguralp/gmapsapiscanner/)
 - [exiftool](https://exiftool.org/)
 
-## References
+Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
+- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
+
+## 11. Vulnerability Verification
+
+- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
+- Record the exact URL, request and response that prove the exposure.
+
+## 12. False Positives
+
+- Default/placeholder pages and intentionally public files are not findings.
+- A version string in a header may be deliberately faked or set by a proxy.
+
+## 13. Common Mistakes
+
+- Going out of scope while pivoting through discovered subdomains or third parties.
+- Reporting discovery (an open directory) as impact without showing what it exposes.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Review Web Page Content for Information Leakage in `<endpoint / parameter>`
+- **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INFO-05 / WSTG 4.2 WSTG-INFO-05; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/
 - [KeyHacks](https://github.com/streaak/keyhacks)
 - [RingZer0 Online CTF](https://ringzer0ctf.com/challenges/104) - Challenge 104 "Admin Panel".
 

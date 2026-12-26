@@ -1,25 +1,54 @@
 ---
 name: multi-factor-authentication
-description: Testing for Multi-Factor Authentication (MFA) (WSTG-ATHN-10) during authorized web application security assessments.
+description: "Testing for Multi-Factor Authentication (MFA) (WSTG-ATHN-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Multi-Factor Authentication (MFA)
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-10 — https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-Many applications implement Multi-Factor Authentication (MFA) as an additional layer of security to protect the login process. This is also known as two-factor authentication (2FA) or two-step verification (2SV) - although these are not strictly the same thing. MFA means asking the user to provide at least two different [authentication factors](#types-of-mfa) when logging in.
-
-MFA adds additional complexity to both the authentication functionality, and also to other security-related areas (such as credential management and password recovery), meaning that it is critical for it to be implemented in a correct and robust manner.
-
-## Test Objectives
+## 1. Objective
 
 - Identify the type of MFA used by the application.
 - Determine whether the MFA implementation is robust and secure.
 - Attempt to bypass the MFA.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-10 — https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+Many applications implement Multi-Factor Authentication (MFA) as an additional layer of security to protect the login process. This is also known as two-factor authentication (2FA) or two-step verification (2SV) - although these are not strictly the same thing. MFA means asking the user to provide at least two different [authentication factors](#types-of-mfa) when logging in.
+
+MFA adds additional complexity to both the authentication functionality, and also to other security-related areas (such as credential management and password recovery), meaning that it is critical for it to be implemented in a correct and robust manner.
+
+## 4. Attack Surface
+
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
+
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Types of MFA
 
@@ -202,12 +231,35 @@ If there are no restrictions, then it may be possible to authenticate using a ce
 
 If a valid certificate can be obtained, then it should also be verified that the certificate can only be used for the user that it is issued for (i.e, that you can't use a certificate issued to Alice to authenticate on Bob's account). Additionally, certificates should be checked to ensure that they have neither expired nor been revoked.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [Weak Lock Out Mechanism](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/)
-- [Weak Password Change or Reset Functionalities](https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/)
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling. Always confirm automated results manually.
 
-## Remediation
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
 
 Ensure that:
 
@@ -218,7 +270,21 @@ Ensure that:
 
 See the [OWASP Multi-Factor Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html) for further recommendations.
 
-## References
+## 15. Reporting
 
+- **Suggested title:** Multi-Factor Authentication (MFA) in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-10; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/
 - [OWASP Multi-Factor Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)
 - [NIST SP 800-63B-4: Authentication and Authenticator Management](https://pages.nist.gov/800-63-4/sp800-63b.html)
+
+**Related test cases:**
+
+- [Weak Lock Out Mechanism](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/)
+- [Weak Password Change or Reset Functionalities](https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/)

@@ -1,13 +1,27 @@
 ---
 name: dom-clobbering
-description: Testing for DOM Clobbering (WSTG-CLNT-15) during authorized web application security assessments.
+description: "Testing for DOM Clobbering (WSTG-CLNT-15): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # DOM Clobbering
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-15 — https://wstg.owasp.org/latest/15-Client-side/15-DOM_Clobbering/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify injection points where user-supplied HTML keeps its `id` or `name` attributes.
+- Identify scripts that read global variables, `document` properties, or form properties that may be undefined, and pass them to sensitive operations.
+- Assess whether clobbering those references changes the behavior of the application.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-15 — https://wstg.owasp.org/latest/15-Client-side/15-DOM_Clobbering/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Browsers expose some HTML elements as properties of JavaScript objects, a legacy feature known as named access:
 
@@ -34,13 +48,27 @@ A known example is the XSS in Gmail's dynamic email feature (AMP4Email) [reporte
 
 DOM clobbering only affects references that the application has not defined itself. A global declared with `var` or `function` takes precedence over an element with the same `id`, both as a variable and as a property of `window`. A variable declared with `let` or `const` is not a property of `window`: code that refers to it by name gets the declared value, but `window.x` still returns the element.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify injection points where user-supplied HTML keeps its `id` or `name` attributes.
-- Identify scripts that read global variables, `document` properties, or form properties that may be undefined, and pass them to sensitive operations.
-- Assess whether clobbering those references changes the behavior of the application.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -133,7 +161,38 @@ With access to the client-side source code and the sanitizer configuration, chec
 - The sanitizer configuration does not allow `id` and `name` attributes in user content unless they are needed. If they are needed, check whether the sanitizer isolates them, for example with the `SANITIZE_NAMED_PROPS` option of DOMPurify, which adds the prefix `user-content-` to these values. Also check that DOMPurify's `SANITIZE_DOM` option, which is enabled by default, has not been turned off.
 - Custom or client-side HTML filters do not rely on properties such as `attributes`, `childNodes`, or `nodeName` without checking that they have not been clobbered.
 
-## Remediation
+## 8. Automated Testing
+
+- [Burp Suite - DOM Invader](https://portswigger.net/burp/documentation/desktop/tools/dom-invader/dom-clobbering)
+- Browser developer tools (Elements, Sources, and Console panels)
+
+Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
 
 - Declare variables explicitly and refer to them directly instead of reading undefined globals, and avoid patterns such as `window.x || {}`.
 - Validate the type of values read from the DOM before passing them to a sink.
@@ -141,13 +200,17 @@ With access to the client-side source code and the sanitizer configuration, chec
 
 See the [DOM Clobbering Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/DOM_Clobbering_Prevention_Cheat_Sheet.html) for details.
 
-## Tools
+## 15. Reporting
 
-- [Burp Suite - DOM Invader](https://portswigger.net/burp/documentation/desktop/tools/dom-invader/dom-clobbering)
-- Browser developer tools (Elements, Sources, and Console panels)
+- **Suggested title:** DOM Clobbering in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-15; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/15-DOM_Clobbering/
 ### OWASP Resources
 
 - [DOM Clobbering Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/DOM_Clobbering_Prevention_Cheat_Sheet.html)

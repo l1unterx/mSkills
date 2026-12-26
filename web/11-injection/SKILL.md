@@ -5,6 +5,8 @@ description: Injection — overview and test index for authorized web applicatio
 
 # Injection Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/11-Injection/
 
 ## Tests in this section
@@ -34,3 +36,9 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/11-In
 - [23 Server-Side Request Forgery](23-server-side-request-forgery/SKILL.md) — WSTG-INJT-23
 - [24 Server-side URL Redirect](24-server-side-url-redirect/SKILL.md) — WSTG-INJT-24
 - [25 Regular Expression Denial of Service](25-regular-expression-denial-of-service/SKILL.md) — WSTG-INJT-25
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

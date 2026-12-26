@@ -1,13 +1,25 @@
 ---
 name: bypassing-authorization-schema
-description: Testing for Bypassing Authorization Schema (WSTG-ATHZ-02) during authorized web application security assessments.
+description: "Testing for Bypassing Authorization Schema (WSTG-ATHZ-02; WSTG 4.2 WSTG-ATHZ-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Bypassing Authorization Schema
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHZ-02 — https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/
+> Part of **[09 Authorization](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Assess if unauthenticated, horizontal, or vertical access is possible.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHZ-02 — https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/
+- **WSTG 4.2:** WSTG-ATHZ-02 — Testing for Bypassing Authorization Schema
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 This test case focuses on identifying authorization weaknesses where an authenticated
 user is able to access resources or perform actions beyond their assigned permissions,
@@ -21,11 +33,27 @@ and roles.
 Detailed unauthenticated and post-authentication scenarios are covered in the
 How to Test section.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Assess if unauthenticated, horizontal, or vertical access is possible.
+- Every object reference (IDs, filenames, paths) and every privileged action or endpoint.
+- Horizontal (other users' data) and vertical (higher-role) access boundaries.
+- Direct object access, directory traversal, and hidden/forced-browsing endpoints.
 
-## How to Test
+## 5. Prerequisites
+
+- Two accounts at different privilege levels (and two same-level accounts for horizontal tests).
+- A proxy to capture and replay requests; the app mapped so you know which action needs which role.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 - Access resources and conduct operations without login. - Direct page request ([forced browsing](https://owasp.org/www-community/attacks/Forced_browsing))
 - Access resources and conduct operations horizontally.
@@ -228,11 +256,7 @@ Often admin panels or administrative related bits of functionality are only acce
 > Note: Including a port element along with the address or hostname may also help bypass edge protections such as web application firewalls.
 For example: `127.0.0.4:80`, `127.0.0.4:443`, `127.0.0.4:43982`
 
-## Remediation
-
-Employ the least privilege principles on the users, roles, and resources to ensure that no unauthorized access occurs.
-
-## Tools
+## 8. Automated Testing
 
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org/)
     - [ZAP add-on: Access Control Testing](https://www.zaproxy.org/docs/desktop/addons/access-control-testing/)
@@ -242,6 +266,45 @@ Employ the least privilege principles on the users, roles, and resources to ensu
 - [Gori](https://github.com/hahwul/gori)
     - The Authorize tab replays a request under multiple identities to find access control bypasses, and is scriptable as `gori run authorize`.
 
-## References
+Supporting tools for this area: Burp (Repeater, Autorize/Auth Analyzer extensions), `ffuf` for IDOR ranges and forced browsing.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- A successful privileged response for a low-privilege session is the signal — compare to the denied baseline.
+- Check the body, not just the status code: some apps return 200 with empty/filtered data.
+
+## 11. Vulnerability Verification
+
+- Replay one user's request in another user's session (swap only the auth token) and show the data returned.
+- Confirm the access is real (the returned object belongs to the other user), not a generic page.
+
+## 12. False Positives
+
+- Access to data the role is legitimately allowed to see is not IDOR.
+- A 200 that returns an error page or empty object is not confirmed access.
+
+## 13. Common Mistakes
+
+- Modifying or deleting other users' real data to 'prove' access instead of read-only proof.
+- Testing with a single account and assuming, rather than demonstrating, the boundary.
+
+## 14. Remediation
+
+Employ the least privilege principles on the users, roles, and resources to ensure that no unauthorized access occurs.
+
+## 15. Reporting
+
+- **Suggested title:** Bypassing Authorization Schema in `<endpoint / parameter>`
+- **Severity:** Broken access control is frequently High-Critical (OWASP Top 10 A01).
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHZ-02 / WSTG 4.2 WSTG-ATHZ-02; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/
 [OWASP Application Security Verification Standard 4.0.1](https://github.com/OWASP/ASVS/tree/master/4.0), v4.0.1-1, v4.0.1-4, v4.0.1-9, v4.0.1-16

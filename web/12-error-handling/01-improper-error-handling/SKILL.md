@@ -1,13 +1,27 @@
 ---
 name: improper-error-handling
-description: Testing for Improper Error Handling (WSTG-ERRH-01) during authorized web application security assessments.
+description: "Testing for Improper Error Handling (WSTG-ERRH-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Improper Error Handling
 
-Source: OWASP Web Security Testing Guide, WSTG-ERRH-01 — https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/
+> Part of **[12 Error Handling](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify existing error output.
+- Analyze the different types of error output.
+- Determine whether errors expose sensitive information or cause the application to fail open.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ERRH-01 — https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/
+- **WSTG 4.2:** WSTG-ERRH-01 (4.2 also has WSTG-ERRH-02 *Stack Traces*, merged here)
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 All types of applications, including web applications, web servers, databases, and Application Programming Interfaces (APIs), generate errors for various reasons. Developers often neglect error handling or assume users will not deliberately trigger errors (e.g., sending a string where an integer is expected). When the developer only considers the happy path, they forget all other possible user input the code can receive but cannot handle.
 
@@ -29,13 +43,25 @@ Improper error handling can allow attackers to:
 - Cause a denial of service by forcing the system into a deadlock or an unhandled exception that crashes the process running it.
 - Bypass controls where a certain exception is not restricted by the logic set around the happy path, or where a failed check fails open (e.g., an authorization check that allows access when it throws an exception, see [CWE-636](https://cwe.mitre.org/data/definitions/636.html)).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify existing error output.
-- Analyze the different types of error output.
-- Determine whether errors expose sensitive information or cause the application to fail open.
+- Error pages, stack traces, debug output and verbose messages across all inputs and methods.
+- 4xx/5xx responses to malformed input, wrong types, and unexpected methods.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy and `curl`; a set of malformed/unexpected inputs to trigger handlers.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Errors often seem harmless because they provide diagnostic data and messages that help users understand problems and developers debug them.
 
@@ -112,16 +138,46 @@ Trigger an error and observe whether security controls still apply. Check whethe
 - [ffuf](https://github.com/ffuf/ffuf) for fuzzing paths, parameters, and headers.
 - [Nuclei](https://github.com/projectdiscovery/nuclei-templates) templates for exposed debug pages and verbose errors.
 
-## Remediation
+## 8. Automated Testing
+
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Fuzzing (`ffuf`, Burp Intruder) to trigger handlers; `nuclei` for known debug/error exposures. Always confirm automated results manually.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Read the full response body and headers for framework, path, version or query leakage.
+- Note whether errors differ between environments (debug left on).
+
+## 11. Vulnerability Verification
+
+- Reproduce the verbose error with a clean request and capture the leaking content.
+
+## 12. False Positives
+
+- A generic, information-free error page is the secure behavior, not a finding.
+
+## 13. Common Mistakes
+
+- Reporting the existence of an error rather than the sensitive information it discloses.
+
+## 14. Remediation
 
 For remediation, see the [OWASP Top 10 Proactive Controls C3: Validate Input and Handle Exceptions](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/) and the [Error Handling Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html).
 
-## Playgrounds
+## 15. Reporting
 
-- [Juice Shop - Error Handling](https://pwning.owasp-juice.shop/companion-guide/latest/part2/security-misconfiguration.html#_provoke_an_error_that_is_neither_very_gracefully_nor_consistently_handled)
+- **Suggested title:** Improper Error Handling in `<endpoint / parameter>`
+- **Severity:** Usually Low on its own; the leaked detail often enables higher-severity findings.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ERRH-01; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/
 - [WSTG: Appendix D - Fuzzing](https://wstg.owasp.org/latest/12-Error_Handling/19-Appendix/D-Fuzzing/)
 - [OWASP Top 10:2025 A10 Mishandling of Exceptional Conditions](https://owasp.org/Top10/2025/A10_2025-Mishandling_of_Exceptional_Conditions/)
 - [OWASP Top 10 Proactive Controls (2024) C3: Validate Input and Handle Exceptions](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/)

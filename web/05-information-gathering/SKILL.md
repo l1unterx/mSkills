@@ -5,6 +5,8 @@ description: Information Gathering — overview and test index for authorized we
 
 # Information Gathering Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/05-Information_Gathering/
 
 You can only test what you can find. Before a tester can assess authentication, authorization, business logic, or any other area of an application, they must first identify what is actually in scope: the applications, hosts, endpoints, and technologies that make up the attack surface. Assets that are never discovered are never tested, regardless of how thorough the rest of the assessment is.
@@ -26,3 +28,9 @@ Always stay within the defined scope of the engagement.
 - [07 Map Execution Paths Through Application](07-map-execution-paths-through-application/SKILL.md) — WSTG-INFO-07
 - [08 Fingerprint Web Application Framework](08-fingerprint-web-application-framework/SKILL.md) — WSTG-INFO-08
 - [09 Map Application Architecture](09-map-application-architecture/SKILL.md) — WSTG-INFO-09
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

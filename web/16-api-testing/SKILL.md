@@ -5,6 +5,8 @@ description: API Testing — overview and test index for authorized web applicat
 
 # API Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/16-API_Testing/
 
 ## Web API Introduction
@@ -160,3 +162,9 @@ The tests in this chapter, together with related tests elsewhere in this guide, 
 - [09 Inbound Webhooks](09-inbound-webhooks/SKILL.md) — WSTG-APIT-09
 - [10 gRPC](10-grpc/SKILL.md) — WSTG-APIT-10
 - [11 Unsafe Consumption of APIs](11-unsafe-consumption-of-apis/SKILL.md) — WSTG-APIT-11
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

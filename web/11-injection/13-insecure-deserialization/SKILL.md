@@ -1,13 +1,30 @@
 ---
 name: insecure-deserialization
-description: Testing for Insecure Deserialization (WSTG-INJT-13) during authorized web application security assessments.
+description: "Testing for Insecure Deserialization (WSTG-INJT-13): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Insecure Deserialization
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-13 — https://wstg.owasp.org/latest/11-Injection/13-Insecure_Deserialization/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify entry points where the application accepts serialized objects from untrusted
+  sources (for example, HTTP headers, parameters, or cookies).
+- Determine the serialization format used by the application.
+- Assess whether serialized input is validated or restricted prior to deserialization.
+- Evaluate whether manipulation of serialized data leads to unsafe behavior or security
+  impact.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-13 — https://wstg.owasp.org/latest/11-Injection/13-Insecure_Deserialization/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Data serialization is the process of converting an object into a format that can be stored
 (for example, in a file or database) or transmitted (for example, over a network) and
@@ -27,16 +44,28 @@ JSON that is merged into objects in JavaScript runtimes can also enable
 [prototype pollution](https://wstg.owasp.org/latest/11-Injection/15-Prototype_Pollution/). Treat that as a related
 test case rather than a separate deserialization format.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify entry points where the application accepts serialized objects from untrusted
-  sources (for example, HTTP headers, parameters, or cookies).
-- Determine the serialization format used by the application.
-- Assess whether serialized input is validated or restricted prior to deserialization.
-- Evaluate whether manipulation of serialized data leads to unsafe behavior or security
-  impact.
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -215,7 +244,43 @@ Apache Commons IO's `ValidatingObjectInputStream` is one allow-list approach for
 documenting whatever filter the codebase actually uses, including JDK
 `ObjectInputFilter` configuration.
 
-## Remediation
+## 8. Automated Testing
+
+- [ysoserial](https://github.com/frohoff/ysoserial) - generate Java deserialization payloads
+- [ysoserial.net](https://github.com/pwntester/ysoserial.net) - generate .NET deserialization payloads
+- [PHPGGC](https://github.com/ambionics/phpggc) - PHP gadget chains and payload generator
+- [Freddy, Deserialization Bug Finder](https://portswigger.net/bappstore/ae1cce0c6d6c47528b4af35faebc3ab3) - Burp extension for Java and .NET deserialization detection
+- [Java Deserialization Scanner](https://portswigger.net/bappstore/228336544ebe4e68824b5146dbbd93ae) - Burp extension for Java deserialization scanning and exploitation
+- [marshalsec](https://github.com/mbechler/marshalsec) - payloads for Java libraries beyond native serialization, such as Jackson, XStream, and SnakeYAML
+- [GadgetProbe](https://github.com/BishopFox/GadgetProbe) - identify libraries available on a remote Java classpath
+
+Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+## 11. Vulnerability Verification
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+## 12. False Positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+## 13. Common Mistakes
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+## 14. Remediation
 
 Avoid deserializing untrusted data whenever possible.
 
@@ -235,18 +300,17 @@ If deserialization is required:
 See the [OWASP Deserialization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html)
 for deeper remediation guidance.
 
-## Tools
+## 15. Reporting
 
-- [ysoserial](https://github.com/frohoff/ysoserial) - generate Java deserialization payloads
-- [ysoserial.net](https://github.com/pwntester/ysoserial.net) - generate .NET deserialization payloads
-- [PHPGGC](https://github.com/ambionics/phpggc) - PHP gadget chains and payload generator
-- [Freddy, Deserialization Bug Finder](https://portswigger.net/bappstore/ae1cce0c6d6c47528b4af35faebc3ab3) - Burp extension for Java and .NET deserialization detection
-- [Java Deserialization Scanner](https://portswigger.net/bappstore/228336544ebe4e68824b5146dbbd93ae) - Burp extension for Java deserialization scanning and exploitation
-- [marshalsec](https://github.com/mbechler/marshalsec) - payloads for Java libraries beyond native serialization, such as Jackson, XStream, and SnakeYAML
-- [GadgetProbe](https://github.com/BishopFox/GadgetProbe) - identify libraries available on a remote Java classpath
+- **Suggested title:** Insecure Deserialization in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-13; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/13-Insecure_Deserialization/
 - [CWE-502: Deserialization of Untrusted Data](https://cwe.mitre.org/data/definitions/502.html)
 - [OWASP Deserialization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html)
 - [OWASP Top 10 2021 A08: Software and Data Integrity Failures](https://owasp.org/Top10/2021/A08_2021-Software_and_Data_Integrity_Failures)

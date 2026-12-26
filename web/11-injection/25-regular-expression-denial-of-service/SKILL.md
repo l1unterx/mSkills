@@ -1,13 +1,27 @@
 ---
 name: regular-expression-denial-of-service
-description: Testing for Regular Expression Denial of Service (WSTG-INJT-25) during authorized web application security assessments.
+description: "Testing for Regular Expression Denial of Service (WSTG-INJT-25): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Regular Expression Denial of Service
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-25 — https://wstg.owasp.org/latest/11-Injection/25-Regular_Expression_Denial_of_Service/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify inputs that are validated or processed with regular expressions.
+- Determine whether any of those regular expressions take super-linear time on crafted input.
+- Determine whether users can supply their own regular expressions and whether those are run with any limits.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-25 — https://wstg.owasp.org/latest/11-Injection/25-Regular_Expression_Denial_of_Service/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Regular expression denial of service (ReDoS) happens when an application matches user input against a regular expression that takes a very long time on some inputs. Most regular expression engines in common use, including the ones in JavaScript, Java, Python, PHP (PCRE), Ruby and .NET by default, are backtracking engines. When a pattern can match the same part of the input in many different ways, a backtracking engine may try every one of them before it gives up, and the number of attempts can grow exponentially with the length of the input.
 
@@ -23,13 +37,28 @@ The impact depends on where the pattern runs:
 
 Applications that let users supply their own regular expression, for example in a search filter, a routing rule or a log query, are exposed to the same problem even when the application's own patterns are safe.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify inputs that are validated or processed with regular expressions.
-- Determine whether any of those regular expressions take super-linear time on crafted input.
-- Determine whether users can supply their own regular expressions and whether those are run with any limits.
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ReDoS testing can make a shared environment unresponsive. Agree the scope with the application owner first, prefer a non-production environment, send one request at a time, and stop increasing the input size as soon as response times start to grow.
 
@@ -86,13 +115,39 @@ If the application accepts a regular expression from the user, submit a pattern 
 
 Some engines stop after a fixed amount of backtracking instead of running forever. For example, PHP's PCRE functions return `false` or `null` when `pcre.backtrack_limit` is reached. If the application only checks whether a match was found, an input that hits the limit may be treated differently from both a match and a non-match. Where a validation pattern backtracks heavily, check whether an input that hits the limit is accepted when it should be rejected.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [Business Logic Data Validation](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/01-Business_Logic_Data_Validation/)
-- [Defenses Against Application Misuse](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/07-Defenses_Against_Application_Misuse/)
-- [Circumvention of Work Flows](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/06-Circumvention_of_Work_Flows/)
+- [recheck](https://makenowjust-labs.github.io/recheck/), a ReDoS checker for JavaScript and other regular expression syntaxes
+- [regexploit](https://github.com/doyensec/regexploit), which finds regular expressions vulnerable to ReDoS and suggests an attack string
+- CodeQL queries for [exponential](https://codeql.github.com/codeql-query-help/javascript/js-redos/) and [polynomial](https://codeql.github.com/codeql-query-help/javascript/js-polynomial-redos/) ReDoS in JavaScript
 
-## Remediation
+Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+## 11. Vulnerability Verification
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+## 12. False Positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+## 13. Common Mistakes
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+## 14. Remediation
 
 - Use a regular expression engine that guarantees linear-time matching for untrusted input, such as [RE2](https://github.com/google/re2), Go's `regexp` package, Rust's `regex` crate, or `RegexOptions.NonBacktracking` in .NET 7 and later.
 - Where a backtracking engine has to be used, set a match timeout. .NET accepts a timeout when a `Regex` is created, Ruby 3.2 and later has `Regexp.timeout`, and the third-party `regex` module for Python accepts a `timeout` argument.
@@ -101,17 +156,26 @@ Some engines stop after a fixed amount of backtracking instead of running foreve
 - Treat an engine error, such as a timeout or a backtracking limit, as a failed validation.
 - Avoid running user-supplied patterns. If the feature is required, run them with a linear-time engine, or with a strict timeout and length limits.
 
-## Tools
+## 15. Reporting
 
-- [recheck](https://makenowjust-labs.github.io/recheck/), a ReDoS checker for JavaScript and other regular expression syntaxes
-- [regexploit](https://github.com/doyensec/regexploit), which finds regular expressions vulnerable to ReDoS and suggests an attack string
-- CodeQL queries for [exponential](https://codeql.github.com/codeql-query-help/javascript/js-redos/) and [polynomial](https://codeql.github.com/codeql-query-help/javascript/js-polynomial-redos/) ReDoS in JavaScript
+- **Suggested title:** Regular Expression Denial of Service in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-25; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/25-Regular_Expression_Denial_of_Service/
 - [OWASP: Regular expression Denial of Service - ReDoS](https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS)
 - [CWE-1333: Inefficient Regular Expression Complexity](https://cwe.mitre.org/data/definitions/1333.html)
 - [Cloudflare: Details of the Cloudflare outage on July 2, 2019](https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/)
 - [Russ Cox: Regular Expression Matching Can Be Simple And Fast](https://swtch.com/~rsc/regexp/regexp1.html)
 - [Ruby 3.2.0: Regexp improvements against ReDoS](https://www.ruby-lang.org/en/news/2022/12/25/ruby-3-2-0-released/)
 - [Microsoft: Best practices for regular expressions in .NET](https://learn.microsoft.com/en-us/dotnet/standard/base-types/best-practices-regex)
+
+**Related test cases:**
+
+- [Business Logic Data Validation](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/01-Business_Logic_Data_Validation/)
+- [Defenses Against Application Misuse](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/07-Defenses_Against_Application_Misuse/)
+- [Circumvention of Work Flows](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/06-Circumvention_of_Work_Flows/)

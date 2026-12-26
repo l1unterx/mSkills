@@ -5,6 +5,8 @@ description: WebAssembly Testing — overview and test index for authorized web 
 
 # WebAssembly Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/17-WebAssembly_Testing/
 
 ## WebAssembly Introduction
@@ -83,3 +85,9 @@ Consequently, classic memory corruption vulnerabilities (Buffer Overflows, Use-A
 - [04 WebAssembly Memory Corruption](04-webassembly-memory-corruption/SKILL.md) — WSTG-WASM-04
 - [05 WebAssembly Host Boundary and WASI Misconfigurations](05-webassembly-host-boundary-and-wasi-misconfigurations/SKILL.md) — WSTG-WASM-05
 - [06 WebAssembly Resource Exhaustion and Concurrency](06-webassembly-resource-exhaustion-and-concurrency/SKILL.md) — WSTG-WASM-06
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

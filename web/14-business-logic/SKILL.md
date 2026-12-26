@@ -5,6 +5,8 @@ description: Business Logic — overview and test index for authorized web appli
 
 # Business Logic Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/14-Business_Logic/
 
 Identifying business logic flaws in a multi-functional dynamic web application requires thinking in unconventional methods. If an application's authentication mechanism is developed with the intention of performing steps 1, 2, 3 in that specific order to authenticate a user. What happens if the user goes from step 1 straight to step 3? In this simplistic example, does the application provide access by failing open; deny access, or just error out with a 500 message?
@@ -106,3 +108,9 @@ To View and Modify HTTP/HTTPS Headers, Post Parameters, and Observe the DOM of t
 - [09 Upload of Malicious Files](09-upload-of-malicious-files/SKILL.md) — WSTG-BUSL-09
 - [10 Payment Functionality](10-payment-functionality/SKILL.md) — WSTG-BUSL-10
 - [11 Denial of Inventory](11-denial-of-inventory/SKILL.md) — WSTG-BUSL-11
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

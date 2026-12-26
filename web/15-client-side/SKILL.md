@@ -5,6 +5,8 @@ description: Client-side — overview and test index for authorized web applicat
 
 # Client-side Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/15-Client-side/
 
 ## Tests in this section
@@ -29,3 +31,9 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/15-Cl
 - [18 Service Workers](18-service-workers/SKILL.md) — WSTG-CLNT-18
 - [19 DNS Rebinding](19-dns-rebinding/SKILL.md) — WSTG-CLNT-19
 - [20 Server-Sent Events](20-server-sent-events/SKILL.md) — WSTG-CLNT-20
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

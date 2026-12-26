@@ -1,13 +1,30 @@
 ---
 name: webassembly-memory-corruption
-description: Testing for WebAssembly Memory Corruption (WSTG-WASM-04) during authorized web application security assessments.
+description: "Testing for WebAssembly Memory Corruption (WSTG-WASM-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # WebAssembly Memory Corruption
 
-Source: OWASP Web Security Testing Guide, WSTG-WASM-04 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/04-WebAssembly_Memory_Corruption/
+> Part of **[17 WebAssembly Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Exploit stack buffer overflows to overwrite adjacent variables, authorization flags, or command buffers in linear memory.
+- Trigger shadow-stack exhaustion via deep recursion or oversized stack frames to overwrite global (`.data` and `.bss`) state.
+- Corrupt static `.data` segments or stack buffers passed to JavaScript sinks and inline macros (such as `EM_ASM`) to achieve XSS or host code execution.
+- Subvert internal module control flow by overwriting function pointers (`__indirect_function_table` indices) used in `call_indirect` dispatches.
+- Exploit heap Use-After-Free (UAF) and double-free conditions to overwrite the contents of freed-and-reallocated chunks and subvert authentication or state checks.
+- Trigger format string vulnerabilities and 32-bit integer truncations across the JS/Wasm boundary to bypass host validation and achieve arbitrary memory reads or writes.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-WASM-04 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/04-WebAssembly_Memory_Corruption/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 WebAssembly (Wasm) isolates executable bytecode and the hardware call stack from the module's addressable linear memory (`WebAssembly.Memory`). While this prevents attackers from injecting executable shellcode or overwriting hardware return addresses, modules compiled from memory-unsafe languages (such as C and C++) manage their own internal memory layout (including an unmanaged shadow stack and dynamic heap) within a flat, contiguous byte array.
 
@@ -21,16 +38,26 @@ Consequently, spatial and temporal memory safety vulnerabilities allow attackers
 - Reading or writing arbitrary linear memory locations via format string vulnerabilities or integer truncation across the JS/Wasm boundary.
 - Corrupting writable global state (`.data` and `.bss`) by overflowing the unmanaged shadow stack through attacker-controlled recursion depth or oversized stack frames without trapping.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Exploit stack buffer overflows to overwrite adjacent variables, authorization flags, or command buffers in linear memory.
-- Trigger shadow-stack exhaustion via deep recursion or oversized stack frames to overwrite global (`.data` and `.bss`) state.
-- Corrupt static `.data` segments or stack buffers passed to JavaScript sinks and inline macros (such as `EM_ASM`) to achieve XSS or host code execution.
-- Subvert internal module control flow by overwriting function pointers (`__indirect_function_table` indices) used in `call_indirect` dispatches.
-- Exploit heap Use-After-Free (UAF) and double-free conditions to overwrite the contents of freed-and-reallocated chunks and subvert authentication or state checks.
-- Trigger format string vulnerabilities and 32-bit integer truncations across the JS/Wasm boundary to bypass host validation and achieve arbitrary memory reads or writes.
+- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
+- Memory handling, host-exposed capabilities, and resource/concurrency limits.
 
-## How to Test
+## 5. Prerequisites
+
+- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
+- The module(s) retrieved from the target and authorization for dynamic analysis.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Note: This test case assumes familiarity with the static inspection and runtime memory hooking techniques covered in [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/) and [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/).
 
@@ -242,15 +269,39 @@ To test for cross-boundary integer truncation and internal overflows:
 - 64-bit linear memory (`memory64`): `memory64`, standardised in Wasm 3.0 (September 2025), raises the linear memory index type to 64 bits, so addresses and sizes are `i64`. Engine support varies, so confirm it for the target runtime. Modules compiled against 64-bit memories change the boundary behavior documented in this test case: JavaScript interactions with `i64` values use `BigInt` (`ToBigInt64` rather than `ToInt32` truncation), so 32-bit truncation techniques must be re-evaluated for `i64` boundaries, and the 32-bit boundary values used in this test case (such as `0xFFFFFFFF`) need 64-bit equivalents.
 - Multiple memories: Wasm 3.0 also standardises multi-memory, where a module can define several linear memories and each load and store names the memory it uses. An access that goes past the end of a linear memory traps, while an overflow within a memory can still corrupt adjacent objects in that same memory. Each memory is a separate overflow domain, so identify which memory holds both the vulnerable buffer and the data of interest. Analysers and tools (including `wasm-objdump` and older disassemblers) may not yet parse newer proposals such as multi-memory, `memory64`, GC and exception handling.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [WebAssembly Reconnaissance](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/)
-- [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
-- [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/)
-- [Format String Injection](https://wstg.owasp.org/latest/17-WebAssembly_Testing/11-Injection/09-Format_String_Injection/)
-- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/17-WebAssembly_Testing/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)
+- [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - `wasm-objdump -x` to enumerate the `Elem` section and map `__indirect_function_table` indices for `call_indirect` testing, and `wasm2wat` to inspect layout symbols such as `__stack_low` and `__stack_high`.
+- [Owi](https://github.com/OCamlPro/owi) and [SeeWasm](https://github.com/PKU-ASAL/SeeWasm) - Symbolic execution engines capable of automatically generating inputs that trigger out-of-bounds memory accesses, integer overflows, and assertion failures in Wasm binaries.
+- [Wasabi](https://github.com/danleh/wasabi) - Dynamic binary instrumentation framework useful for implementing custom runtime bounds checkers and tracking `call_indirect` targets.
+- [Binaryen (`wasm-opt`)](https://github.com/WebAssembly/binaryen) - Provides instrumentation passes (such as `--safe-heap`) to detect out-of-bounds heap accesses and null pointer dereferences during testing.
 
-## Remediation
+Supporting tools for this area: `wabt` (`wasm2wat`, `wasm-objdump`), `twiggy`, browser DevTools (wasm debugging), fuzzing harnesses.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
+- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
+
+## 12. False Positives
+
+- Obfuscated or large modules are not vulnerabilities by themselves.
+- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
+
+## 13. Common Mistakes
+
+- Analyzing only static WAT without confirming runtime behavior.
+- Running untrusted modules outside an isolated environment.
+
+## 14. Remediation
 
 - Prefer memory-safe languages (such as Rust) when compiling critical components to WebAssembly, and minimize the use of `unsafe` blocks.
 - Ensure C/C++ WebAssembly modules are linked with `--stack-first` (in `wasm-ld`) so the downward-growing shadow stack is placed at the beginning of linear memory (below `.data`), ensuring stack underflows immediately hit address `0` and trigger a runtime trap.
@@ -259,15 +310,17 @@ To test for cross-boundary integer truncation and internal overflows:
 - During testing, build with sanitizer and runtime instrumentation: Emscripten supports AddressSanitizer and UndefinedBehaviorSanitizer (UBSan) via `-fsanitize=address,undefined`, heap access validation (`-sSAFE_HEAP=1`), and stack-cookie verification (`-sSTACK_OVERFLOW_CHECK=1` or `2`, with `-sASSERTIONS=2`). Keep format string warnings (`-Wformat-security`) enabled. Note that `-fsanitize=cfi` is rejected by `emcc` because LLVM Control Flow Integrity (CFI) is not supported for WebAssembly targets; coarse-grained control-flow integrity for indirect calls is instead provided natively by the engine-enforced signature checks on `call_indirect`.
 - Calculate allocation sizes with checked arithmetic (`__builtin_add_overflow`, `__builtin_mul_overflow`) before calling `malloc`, and use `calloc` for allocations that must not expose residual linear memory contents.
 
-## Tools
+## 15. Reporting
 
-- [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - `wasm-objdump -x` to enumerate the `Elem` section and map `__indirect_function_table` indices for `call_indirect` testing, and `wasm2wat` to inspect layout symbols such as `__stack_low` and `__stack_high`.
-- [Owi](https://github.com/OCamlPro/owi) and [SeeWasm](https://github.com/PKU-ASAL/SeeWasm) - Symbolic execution engines capable of automatically generating inputs that trigger out-of-bounds memory accesses, integer overflows, and assertion failures in Wasm binaries.
-- [Wasabi](https://github.com/danleh/wasabi) - Dynamic binary instrumentation framework useful for implementing custom runtime bounds checkers and tracking `call_indirect` targets.
-- [Binaryen (`wasm-opt`)](https://github.com/WebAssembly/binaryen) - Provides instrumentation passes (such as `--safe-heap`) to detect out-of-bounds heap accesses and null pointer dereferences during testing.
+- **Suggested title:** WebAssembly Memory Corruption in `<endpoint / parameter>`
+- **Severity:** Memory corruption / host-boundary breaks can be High; recon/static findings Informational-Low.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-WASM-04; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/17-WebAssembly_Testing/04-WebAssembly_Memory_Corruption/
 - Lehmann, Kinder, Pradel, ["Everything Old is New Again: Binary Security of WebAssembly"](https://www.usenix.org/system/files/sec20-lehmann.pdf), USENIX Security Symposium, 2020.
 - [sola-st/wasm-binary-security](https://github.com/sola-st/wasm-binary-security) - Supplementary artifacts for the USENIX Security 2020 paper, including stack, heap, and global overwrite primitives, end-to-end exploits across browser, Node.js, and Wasmtime runtimes, and static analysis tooling.
 - Stiévenart, De Roover, ["Compositional Information Flow Monitoring for WebAssembly"](https://ieeexplore.ieee.org/document/9592405), IEEE EuroS&P, 2021.
@@ -275,3 +328,11 @@ To test for cross-boundary integer truncation and internal overflows:
 - [Emscripten Documentation: Debugging and Safe Heap (`SAFE_HEAP`)](https://emscripten.org/docs/porting/Debugging.html)
 - [Emscripten Settings Reference (`STACK_OVERFLOW_CHECK`, `SAFE_HEAP`, `CHECK_NULL_WRITES`)](https://emscripten.org/docs/tools_reference/settings_reference.html)
 - [Walma: Learning to See Memory Corruption in WebAssembly](https://arxiv.org/html/2603.24167v1) - Machine-learning-based detection of manipulation of Wasm linear memory.
+
+**Related test cases:**
+
+- [WebAssembly Reconnaissance](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/)
+- [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
+- [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/)
+- [Format String Injection](https://wstg.owasp.org/latest/17-WebAssembly_Testing/11-Injection/09-Format_String_Injection/)
+- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/17-WebAssembly_Testing/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)

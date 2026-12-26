@@ -5,6 +5,8 @@ description: Configuration and Deployment Management — overview and test index
 
 # Configuration and Deployment Management Testing
 
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/
 
 ## Tests in this section
@@ -23,3 +25,9 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/06-Co
 - [12 Additional Browser Security Controls](12-additional-browser-security-controls/SKILL.md) — WSTG-CONF-12
 - [13 Feature Flag Security Bypass](13-feature-flag-security-bypass/SKILL.md) — WSTG-CONF-13
 - [14 Web Cache Poisoning](14-web-cache-poisoning/SKILL.md) — WSTG-CONF-14
+
+## Section resources
+
+- [Master WSTG checklist](../../checklists/wstg-checklist.md)
+- [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
+- [Report templates](../../templates/)

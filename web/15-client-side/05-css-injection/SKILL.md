@@ -1,13 +1,26 @@
 ---
 name: css-injection
-description: Testing for CSS Injection (WSTG-CLNT-05) during authorized web application security assessments.
+description: "Testing for CSS Injection (WSTG-CLNT-05; WSTG 4.2 WSTG-CLNT-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # CSS Injection
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-05 — https://wstg.owasp.org/latest/15-Client-side/05-CSS_Injection/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify CSS injection points.
+- Assess the impact of the injection.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-05 — https://wstg.owasp.org/latest/15-Client-side/05-CSS_Injection/
+- **WSTG 4.2:** WSTG-CLNT-05 — Testing for CSS Injection
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 A CSS Injection vulnerability involves the ability to inject arbitrary CSS code in the context of a trusted site which is rendered inside a victim's browser. The impact of this type of vulnerability varies based on the supplied CSS payload. It may lead to cross-site scripting or data exfiltration.
 
@@ -51,12 +64,27 @@ input[name=csrf_token][value=^a] {
 
 Other attacks using solicited content such as CSS are highlighted in [Mario Heiderich's talk, "Got Your Nose"](https://www.youtube.com/watch?v=FIQvAaZj_HA) on YouTube.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify CSS injection points.
-- Assess the impact of the injection.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Code should be analyzed to determine if a user is permitted to inject content in the CSS context. Particularly, the way in which the site returns CSS rules on the basis of the inputs should be inspected.
 
@@ -78,3 +106,47 @@ The following pages provide examples of CSS injection vulnerabilities:
 
 - [Password "cracker" via CSS and HTML5](https://html5sec.org/invalid/?length=25)
 - [JavaScript based attacks using `CSSStyleDeclaration` with unescaped input](https://github.com/wisec/domxsswiki/wiki/CSS-Text-sink)
+
+## 8. Automated Testing
+
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages. Always confirm automated results manually.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** CSS Injection in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-05 / WSTG 4.2 WSTG-CLNT-05; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/05-CSS_Injection/

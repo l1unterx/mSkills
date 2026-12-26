@@ -1,13 +1,26 @@
 ---
 name: review-old-backup-and-unreferenced-files
-description: Testing for Review Old Backup and Unreferenced Files for Sensitive Information (WSTG-CONF-03) during authorized web application security assessments.
+description: "Testing for Review Old Backup and Unreferenced Files for Sensitive Information (WSTG-CONF-03; WSTG 4.2 WSTG-CONF-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Review Old Backup and Unreferenced Files for Sensitive Information
 
-Source: OWASP Web Security Testing Guide, WSTG-CONF-03 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/
+> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Find and analyze old, backup, and unreferenced files - including files exposed only through their extension, and objects left in cloud storage - that might contain sensitive information.
+- Validate that no system or framework bypasses exist for any rules put in place to prevent these files from being served.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CONF-03 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/
+- **WSTG 4.2:** WSTG-CONF-04 — Review Old Backup and Unreferenced Files for Sensitive Information
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Web servers commonly accumulate unreferenced or forgotten files: renamed old versions, editor/manual backups (`file~`, `file.old`, `.bak`), archives, and file-system "snapshots". Because these often keep a different extension or name than the original (e.g. `login.asp.old` alongside `login.asp`), they tend to be served as plain text/source rather than executed, exposing server-side code, credentials, and internal details. The same problem now also shows up as forgotten objects left in cloud object storage (buckets/containers) backing an application or its deployment pipeline.
 
@@ -21,12 +34,28 @@ Web servers commonly accumulate unreferenced or forgotten files: renamed old ver
 - Sensitive data in log files (session IDs, URL parameters, admin activity).
 - Forgotten backup/deployment artifacts (database dumps, `.tfstate`, `.env` files) left in cloud object storage (buckets/containers), reachable directly without going through the application at all - see [Cloud Object Storage Artifacts](#cloud-object-storage-artifacts).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Find and analyze old, backup, and unreferenced files - including files exposed only through their extension, and objects left in cloud storage - that might contain sensitive information.
-- Validate that no system or framework bypasses exist for any rules put in place to prevent these files from being served.
+- Web/app server, TLS, and platform defaults; admin consoles and management ports.
+- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
+- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
 
-## How to Test
+## 5. Prerequisites
+
+- Authorization to probe infrastructure and send non-standard requests/methods.
+- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
+- Confirmation of which hosts are production vs staging.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -194,26 +223,7 @@ Gray-box testing against old and backup files, and against file extension handli
 - If the application relies on load-balanced or heterogeneous infrastructure, determine whether this introduces inconsistent behavior between nodes.
 - Where the tester has access to cloud infrastructure configuration, review bucket/container policies and ACLs directly (see [Cloud Storage](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Cloud_Storage/) for the dedicated ACL/IAM/signed-URL checks) rather than relying solely on external probing.
 
-## Remediation
-
-For an effective protection strategy, testing should be combined with a security policy that clearly forbids dangerous practices, including:
-
-- Editing files in-place on the web server or application server file systems. This is a particularly bad habit, since it is likely to generate backup or temporary files by the editors. If you absolutely need to edit files on a production system, ensure that you don't leave behind anything that is not explicitly intended, and keep in mind that you are doing it at your own risk.
-- Carefully check any other activity performed on file systems exposed by the web server, such as ad hoc administration activities (for example, zipping directories for a quick backup and leaving the archive behind).
-- Adopt configuration management policies that prevent obsolete and unreferenced files from accumulating in served directories.
-- Design applications so they do not create or rely on files stored under the web directory trees served by the web server. Store data files, log files, and configuration files in directories not accessible by the web server, to prevent both information disclosure and, where permissions allow writing, data modification.
-- Ensure file system snapshots are not accessible via the web if the document root is on a file system using this technology. For example, under Apache, a location directive like this should be used:
-
-```xml
-<Location ~ ".snapshot">
-    Require all denied
-</Location>
-```
-
-- Configure web servers/directories to serve each file extension with the intended handler (or not at all), on a per-directory basis, and validate this after infrastructure changes in load-balanced/heterogeneous environments.
-- For cloud object storage, disable public listing and public read by default, and use scoped IAM policies rather than bucket-wide public grants; treat any bucket used for backups, logs, or deployment artifacts as sensitive by default.
-
-## Tools
+## 8. Automated Testing
 
 Vulnerability assessment tools tend to include checks to spot web directories having standard names (such as "admin", "test", and "backup"), and to report any web directory which allows indexing. If you can't find a directory listing, check for probable backup extensions. Some tools that can help with this include:
 
@@ -239,7 +249,61 @@ Vulnerability assessment tools tend to include checks to spot web directories ha
 
 Some of these are also included in standard Linux distributions. Web development tools usually include facilities to identify broken links and unreferenced files.
 
-## References
+Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
+- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
+
+## 11. Vulnerability Verification
+
+- Reproduce the misconfiguration with a clean request and capture the full response.
+- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
+
+## 12. False Positives
+
+- A missing header on a redirect or static asset may not be exploitable.
+- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
+
+## 13. Common Mistakes
+
+- Enabling or changing server configuration (e.g. methods) during a test.
+- Reporting a missing header without an exploit path or context.
+
+## 14. Remediation
+
+For an effective protection strategy, testing should be combined with a security policy that clearly forbids dangerous practices, including:
+
+- Editing files in-place on the web server or application server file systems. This is a particularly bad habit, since it is likely to generate backup or temporary files by the editors. If you absolutely need to edit files on a production system, ensure that you don't leave behind anything that is not explicitly intended, and keep in mind that you are doing it at your own risk.
+- Carefully check any other activity performed on file systems exposed by the web server, such as ad hoc administration activities (for example, zipping directories for a quick backup and leaving the archive behind).
+- Adopt configuration management policies that prevent obsolete and unreferenced files from accumulating in served directories.
+- Design applications so they do not create or rely on files stored under the web directory trees served by the web server. Store data files, log files, and configuration files in directories not accessible by the web server, to prevent both information disclosure and, where permissions allow writing, data modification.
+- Ensure file system snapshots are not accessible via the web if the document root is on a file system using this technology. For example, under Apache, a location directive like this should be used:
+
+```xml
+<Location ~ ".snapshot">
+    Require all denied
+</Location>
+```
+
+- Configure web servers/directories to serve each file extension with the intended handler (or not at all), on a per-directory basis, and validate this after infrastructure changes in load-balanced/heterogeneous environments.
+- For cloud object storage, disable public listing and public read by default, and use scoped IAM policies rather than bucket-wide public grants; treat any bucket used for backups, logs, or deployment artifacts as sensitive by default.
+
+## 15. Reporting
+
+- **Suggested title:** Review Old Backup and Unreferenced Files for Sensitive Information in `<endpoint / parameter>`
+- **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CONF-03 / WSTG 4.2 WSTG-CONF-04; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/
 - [FILExt - File Extension Database](https://filext.com/)
 - [SecLists - Discovery/Web-Content wordlists](https://github.com/danielmiessler/SecLists/tree/master/Discovery/Web-Content)

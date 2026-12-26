@@ -1,23 +1,52 @@
 ---
 name: weak-password-change-or-reset-functionalities
-description: Testing for Weak Password Change or Reset Functionalities (WSTG-ATHN-08) during authorized web application security assessments.
+description: "Testing for Weak Password Change or Reset Functionalities (WSTG-ATHN-08; WSTG 4.2 WSTG-ATHN-09): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Weak Password Change or Reset Functionalities
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-08 — https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Determine whether the password change and reset functionality allows accounts to be compromised.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-08 — https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/
+- **WSTG 4.2:** WSTG-ATHN-09 — Testing for Weak Password Change or Reset Functionalities
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 For any application that requires the user to authenticate with a password, there must be a mechanism by which the user can regain access to their account if they forget their password. Although this can sometimes be a manual process that involves contacting the owner of the website or a support team, users are frequently allowed to carry out a self-service password reset, and to regain access to their account by providing some other evidence of their identity.
 
 As this functionality provides a direct route to compromise the user's account, it is crucial that it is implemented securely.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Determine whether the password change and reset functionality allows accounts to be compromised.
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
 
-## How to Test
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Information Gathering
 
@@ -204,7 +233,35 @@ Once the user has proved their identity (either through a password reset link, a
 
   The password policy should be consistent across the registration, password change, and password reset functionality. See the [Weak Authentication Methods](https://wstg.owasp.org/latest/08-Authentication/06-Weak_Authentication_Methods/) guide for further information.
 
-## Remediation
+## 8. Automated Testing
+
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling. Always confirm automated results manually.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
 
 Ensure that:
 
@@ -213,6 +270,15 @@ Ensure that:
 - Reset pages do not leak tokens to third parties via the `Referer` header; set an appropriate `Referrer-Policy` and avoid third-party resources on those pages. See [Additional Browser Security Controls](https://wstg.owasp.org/latest/08-Authentication/06-Configuration_and_Deployment_Management/12-Additional_Browser_Security_Controls/).
 - Rate limiting, re-authentication for sensitive account changes, CSRF protection, and a consistent password policy are applied.
 
-## References
+## 15. Reporting
 
+- **Suggested title:** Weak Password Change or Reset Functionalities in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-08 / WSTG 4.2 WSTG-ATHN-09; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/
 - [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)

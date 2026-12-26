@@ -1,13 +1,28 @@
 ---
 name: server-sent-events
-description: Testing for Server-Sent Events (WSTG-CLNT-20) during authorized web application security assessments.
+description: "Testing for Server-Sent Events (WSTG-CLNT-20): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Server-Sent Events
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-20 — https://wstg.owasp.org/latest/15-Client-side/20-Server-Sent_Events/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the use of Server-Sent Events and how each stream is authenticated.
+- Determine whether a stream can be read from another origin or by another user.
+- Verify that authorization is enforced when the stream is opened, for every event it sends, and after the user's access changes.
+- Assess whether user-controlled data can inject fields or events into the stream, or script into the page that consumes it.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-20 — https://wstg.owasp.org/latest/15-Client-side/20-Server-Sent_Events/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) (SSE) let a server push a stream of events to the browser over a long-lived HTTP response with the `text/event-stream` content type. Browsers read the stream with the `EventSource` API, and many applications also read it with `fetch()`, for example to stream responses from a large language model. SSE is commonly used for notifications, live dashboards, chat, progress updates and log tailing.
 
@@ -28,14 +43,27 @@ Weaknesses in this area include:
 - Replay of past events through the `Last-Event-ID` header without checking whether the user may see them.
 - Event data inserted into the page unsafely, caching of private streams, and missing limits on long-lived connections.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the use of Server-Sent Events and how each stream is authenticated.
-- Determine whether a stream can be read from another origin or by another user.
-- Verify that authorization is enforced when the stream is opened, for every event it sends, and after the user's access changes.
-- Assess whether user-controlled data can inject fields or events into the stream, or script into the page that consumes it.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Use two tester-owned accounts with different roles or object membership, and a site on a different origin that the tester controls.
 
@@ -132,15 +160,39 @@ Review the handlers that process events. If event data is written to the page wi
 - Check that streams are only served over HTTPS. A page served over HTTPS cannot open an `http://` stream, but the stream URL may still be reachable over HTTP.
 - Open many streams with one account and check whether the server limits them per user and closes idle connections. Long-lived connections use server resources even when no events are sent. See [API Rate Limiting and Resource Consumption](https://wstg.owasp.org/latest/15-Client-side/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/).
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [WebSockets](https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/)
-- [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/)
-- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)
-- [Logout Functionality](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/06-Logout_Functionality/)
-- [HTTP Response Splitting](https://wstg.owasp.org/latest/15-Client-side/11-Injection/19-HTTP_Response_Splitting/)
+- Browser developer tools, which show the events of `EventSource` requests
+- [curl](https://curl.se/), with the `-N` option to read a stream as it arrives
+- [Burp Suite](https://portswigger.net/burp) or [ZAP](https://www.zaproxy.org/), to intercept and replay the request that opens the stream
 
-## Remediation
+Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
 
 - Authenticate streams with cookies that have `SameSite=Lax` or `SameSite=Strict` (not `None`), or with short-lived tokens issued only for the stream, and do not put long-lived tokens in the URL. Cookie attributes do not replace authorization checks or a strict CORS policy on the stream.
 - Authorize every channel and object when the stream is opened and every event before it is sent, and close streams when the session ends or the user's access changes.
@@ -149,15 +201,26 @@ Review the handlers that process events. If event data is written to the page wi
 - Treat event data as untrusted in the client, and insert it with `textContent` or a sanitizer.
 - Use an exact CORS allowlist for credentialed streams, send private streams with `Cache-Control: no-store`, and limit the number and lifetime of streams per user.
 
-## Tools
+## 15. Reporting
 
-- Browser developer tools, which show the events of `EventSource` requests
-- [curl](https://curl.se/), with the `-N` option to read a stream as it arrives
-- [Burp Suite](https://portswigger.net/burp) or [ZAP](https://www.zaproxy.org/), to intercept and replay the request that opens the stream
+- **Suggested title:** Server-Sent Events in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-20; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/20-Server-Sent_Events/
 - [WHATWG HTML Standard: Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)
 - [MDN: Using server-sent events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events)
 - [OWASP HTML5 Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html)
 - [CWE-93: Improper Neutralization of CRLF Sequences](https://cwe.mitre.org/data/definitions/93.html)
+
+**Related test cases:**
+
+- [WebSockets](https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/)
+- [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/)
+- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)
+- [Logout Functionality](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/06-Logout_Functionality/)
+- [HTTP Response Splitting](https://wstg.owasp.org/latest/15-Client-side/11-Injection/19-HTTP_Response_Splitting/)

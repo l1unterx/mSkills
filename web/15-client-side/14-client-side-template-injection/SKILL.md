@@ -1,13 +1,27 @@
 ---
 name: client-side-template-injection
-description: Testing for Client-side Template Injection (WSTG-CLNT-14) during authorized web application security assessments.
+description: "Testing for Client-side Template Injection (WSTG-CLNT-14): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Client-side Template Injection
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-14 — https://wstg.owasp.org/latest/15-Client-side/14-Client-Side_Template_Injection/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the client-side framework and its version used by the application.
+- Detect injection points where user input is reflected into the DOM and processed by the template engine.
+- Assess if the injection allows for arbitrary JavaScript execution (XSS) via the template syntax.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-14 — https://wstg.owasp.org/latest/15-Client-side/14-Client-Side_Template_Injection/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Client-Side Template Injection (CSTI), also known as DOM-based Template Injection, arises when applications using client-side frameworks (such as Angular, Vue.js, or Alpine.js) dynamically embed user input into the web page's DOM. If this input is embedded into a template expression or interpreted by the framework's template engine, an attacker can inject malicious directives.
 
@@ -15,13 +29,27 @@ Unlike [Server-Side Template Injection (SSTI)](https://wstg.owasp.org/latest/15-
 
 This vulnerability is particularly common in Single Page Applications (SPAs) where developers might rely on client-side rendering without strict context separation.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the client-side framework and its version used by the application.
-- Detect injection points where user input is reflected into the DOM and processed by the template engine.
-- Assess if the injection allows for arbitrary JavaScript execution (XSS) via the template syntax.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -167,7 +195,35 @@ Check specifically for Content Security Policy (CSP) headers. A strong CSP can m
 
 Look for `unsafe-eval` in the CSP. Many template engines (especially older ones) require `unsafe-eval` to compile templates dynamically. If `unsafe-eval` is present, CSTI attacks are significantly easier to exploit.
 
-## Remediation
+## 8. Automated Testing
+
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages. Always confirm automated results manually.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
 
 - Avoid Rendering User Input as HTML: whenever possible, use safe directives that treat input as text only.
     - AngularJS: Use `ng-bind` instead of `ng-bind-html`.
@@ -185,8 +241,17 @@ Look for `unsafe-eval` in the CSP. Many template engines (especially older ones)
 - [Retire.js](https://github.com/RetireJS/retire.js): Identifies JavaScript libraries with known vulnerabilities, such as outdated AngularJS versions.
 - [DOM Invader](https://portswigger.net/burp/documentation/desktop/tools/dominvader): Burp Suite browser extension that helps find where user input reaches the page.
 
-## References
+## 15. Reporting
 
+- **Suggested title:** Client-side Template Injection in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-14; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/14-Client-Side_Template_Injection/
 ### Whitepapers and Articles
 
 - [PortSwigger: Server-Side Template Injection (includes client-side template injection)](https://portswigger.net/research/server-side-template-injection)

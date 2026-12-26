@@ -1,13 +1,27 @@
 ---
 name: http-methods
-description: Testing for HTTP Methods (WSTG-CONF-05) during authorized web application security assessments.
+description: "Testing for HTTP Methods (WSTG-CONF-05; WSTG 4.2 WSTG-CONF-06): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # HTTP Methods
 
-Source: OWASP Web Security Testing Guide, WSTG-CONF-05 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-HTTP_Methods/
+> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Enumerate supported HTTP methods.
+- Test for access control bypass.
+- Test HTTP method overriding techniques.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CONF-05 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-HTTP_Methods/
+- **WSTG 4.2:** WSTG-CONF-06 — Test HTTP Methods
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 HTTP offers a number of methods (or verbs) that can be used to perform actions on the web server. While GET and POST are by far the most common methods that are used to access information provided by a web server, there are a variety of other methods that may also be supported, and can sometimes be exploited by attackers.
 
@@ -26,13 +40,28 @@ HTTP offers a number of methods (or verbs) that can be used to perform actions o
 | [`PATCH`](https://datatracker.ietf.org/doc/html/rfc5789#section-2) |  | Modify an object. |
 | [`QUERY`](https://datatracker.ietf.org/doc/html/rfc10008#section-2) | Safe retrieval of data with a request body. | Query objects or resources with complex parameters. |
 
-## Test Objectives
+## 4. Attack Surface
 
-- Enumerate supported HTTP methods.
-- Test for access control bypass.
-- Test HTTP method overriding techniques.
+- Web/app server, TLS, and platform defaults; admin consoles and management ports.
+- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
+- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
 
-## How to Test
+## 5. Prerequisites
+
+- Authorization to probe infrastructure and send non-standard requests/methods.
+- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
+- Confirmation of which hosts are production vs staging.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Discover the Supported Methods
 
@@ -299,21 +328,56 @@ HTTP/1.1 200 OK
 [...]
 ```
 
-## Remediation
+## 8. Automated Testing
+
+- [Ncat](https://nmap.org/ncat/)
+- [curl](https://curl.se/)
+- [Nmap http-methods NSE script](https://nmap.org/nsedoc/scripts/http-methods.html)
+
+Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
+- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
+
+## 11. Vulnerability Verification
+
+- Reproduce the misconfiguration with a clean request and capture the full response.
+- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
+
+## 12. False Positives
+
+- A missing header on a redirect or static asset may not be exploitable.
+- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
+
+## 13. Common Mistakes
+
+- Enabling or changing server configuration (e.g. methods) during a test.
+- Reporting a missing header without an exploit path or context.
+
+## 14. Remediation
 
 - Ensure that only the required methods are allowed and that these methods are properly configured.
 - Ensure that no workarounds are implemented to bypass security measures implemented by user-agents, frameworks, or web servers.
 - Disable WebDAV (`mod_dav`, IIS WebDAV Publishing) unless explicitly required, and scope it narrowly if it is.
 - Ensure method restrictions are enforced consistently between any edge proxy/CDN/WAF and the origin server, and that the origin does not trust client-supplied method-override headers or parameters unless the edge explicitly relies on them.
 
-## Tools
+## 15. Reporting
 
-- [Ncat](https://nmap.org/ncat/)
-- [curl](https://curl.se/)
-- [Nmap http-methods NSE script](https://nmap.org/nsedoc/scripts/http-methods.html)
+- **Suggested title:** HTTP Methods in `<endpoint / parameter>`
+- **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CONF-05 / WSTG 4.2 WSTG-CONF-06; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-HTTP_Methods/
 - [RFC 9110 - HTTP Semantics](https://datatracker.ietf.org/doc/html/rfc9110)
 - [RFC 5789 - PATCH Method for HTTP](https://datatracker.ietf.org/doc/html/rfc5789)
 - [RFC 10008 - The HTTP QUERY Method](https://datatracker.ietf.org/doc/html/rfc10008)

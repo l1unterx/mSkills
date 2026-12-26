@@ -1,22 +1,51 @@
 ---
 name: fingerprint-web-application-framework
-description: Testing for Fingerprint Web Application Framework (WSTG-INFO-08) during authorized web application security assessments.
+description: "Testing for Fingerprint Web Application Framework (WSTG-INFO-08; WSTG 4.2 WSTG-INFO-08): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Fingerprint Web Application Framework
 
-Source: OWASP Web Security Testing Guide, WSTG-INFO-08 — https://wstg.owasp.org/latest/05-Information_Gathering/08-Fingerprint_Web_Application_Framework/
+> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-It wouldn't be a stretch to say that almost every conceivable idea for a web application has already been put into development. With the vast number of free and open-source software projects that are actively developed and deployed globally, it is very likely that an application security test will encounter a target that is entirely or partly dependent on these well-known applications or frameworks (for example, WordPress, phpBB, or MediaWiki). Knowing the web application components that are being tested helps the testing process significantly and will also drastically reduce the effort required during the test. These well-known web applications have specific HTML headers, cookies, and directory structures that can be enumerated to identify the application. Most web frameworks have several markers in these locations, which can assist an attacker or tester in recognizing them. This is basically what all automatic tools do, they look for a marker from a predefined location and then compare it to the database of known signatures. For better accuracy, several markers are usually used.
-
-## Test Objectives
+## 1. Objective
 
 - Fingerprint the components used by the web applications.
 - Identify the versions of those components and determine whether any are outdated, unsupported, or affected by known vulnerabilities.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INFO-08 — https://wstg.owasp.org/latest/05-Information_Gathering/08-Fingerprint_Web_Application_Framework/
+- **WSTG 4.2:** WSTG-INFO-08 — Fingerprint Web Application Framework
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+It wouldn't be a stretch to say that almost every conceivable idea for a web application has already been put into development. With the vast number of free and open-source software projects that are actively developed and deployed globally, it is very likely that an application security test will encounter a target that is entirely or partly dependent on these well-known applications or frameworks (for example, WordPress, phpBB, or MediaWiki). Knowing the web application components that are being tested helps the testing process significantly and will also drastically reduce the effort required during the test. These well-known web applications have specific HTML headers, cookies, and directory structures that can be enumerated to identify the application. Most web frameworks have several markers in these locations, which can assist an attacker or tester in recognizing them. This is basically what all automatic tools do, they look for a marker from a predefined location and then compare it to the database of known signatures. For better accuracy, several markers are usually used.
+
+## 4. Attack Surface
+
+- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
+- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
+- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
+
+## 5. Prerequisites
+
+- A defined, authorized scope (which hosts, domains and IP ranges are in play).
+- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
+- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -179,96 +208,7 @@ As can be seen in the following screenshot the listed file system path points to
 ![WordPress Parse error](https://raw.githubusercontent.com/OWASP/wstg/master/document/05-Information_Gathering/images/05-wp_syntaxerror.png)\
 *Figure 5.8-5: WordPress Parse Error*
 
-## Common Identifiers
-
-### Cookies
-
-| Framework          | Cookie name                                   |
-|--------------------|-----------------------------------------------|
-| WordPress          | `wordpress_logged_in_*`, `wp-settings-*`      |
-| Laravel            | `laravel_session`                             |
-| Django             | `sessionid`, `csrftoken`                      |
-| Express.js (Node)  | `connect.sid`                                 |
-| ASP.NET Core       | `.AspNetCore.Session`, `.AspNetCore.Antiforgery.*` |
-| phpBB              | `phpbb3_*`                                    |
-| Drupal             | `SESS*` / `SSESS*` (name is a hash, no fixed prefix beyond `SESS`/`SSESS`) |
-| CakePHP            | `CAKEPHP` (configurable, this is the default) |
-| TYPO3              | `fe_typo_user`                                |
-| DNN Platform (DotNetNuke) | `DotNetNukeAnonymous`                  |
-
-### HTML Source Code
-
-| Application | Keyword                                                                        |
-|-------------|--------------------------------------------------------------------------------|
-| WordPress   | `<meta name="generator" content="WordPress X.X" />`                            |
-| phpBB       | `<body id="phpbb"`                                                             |
-| MediaWiki   | `<meta name="generator" content="MediaWiki X.X" />`                            |
-| Joomla      | `<meta name="generator" content="Joomla! - Open Source Content Management" />` |
-| Drupal      | `<meta name="Generator" content="Drupal X (https://drupal.org)" />`            |
-| Ghost       | `<meta name="generator" content="Ghost X.X" />`                                |
-| DotNetNuke  | `DNN Platform - [https://www.dnnsoftware.com](https://www.dnnsoftware.com)`    |
-| Angular     | `ng-version="X.X.X"` attribute on the application root element                 |
-| Next.js     | `<script id="__NEXT_DATA__" type="application/json">`                          |
-
-#### General Markers
-
-- `%framework_name%`
-- `powered by`
-- `built upon`
-- `running`
-
-#### Specific Markers
-
-| Framework         | Keyword                                   |
-|-------------------|-------------------------------------------|
-| Adobe ColdFusion  | `<!-- START headerTags.cfm`               |
-| Microsoft ASP.NET | `__VIEWSTATE`                             |
-| ZK                | `<!-- ZK [.\d\s]+-->`, scripts under `zkau/` |
-| Indexhibit        | `ndxz-studio` (in `<link>`/`<a href>`, or as `<meta name="generator" content="Indexhibit">`) |
-| Next.js           | `<script id="__NEXT_DATA__" type="application/json">`, `x-powered-by: Next.js` |
-| Nuxt              | `<div id="__nuxt"`, inline `window.__NUXT__`, script paths under `/_nuxt/` |
-| htmx              | Global JS object `htmx`, script src matching `htmx.org@X.X.X`             |
-
-### WhatWeb
-
-Site: [https://github.com/urbanadventurer/WhatWeb](https://github.com/urbanadventurer/WhatWeb)
-
-WhatWeb is one of the best open source fingerprinting tools currently available on the market and is included in the default [Kali Linux](https://www.kali.org/) build. Language: Ruby Matches for fingerprinting are made with:
-
-- Text strings (case sensitive)
-- Regular expressions
-- Google Hack Database queries (limited set of keywords)
-- MD5 hashes
-- URL recognition
-- HTML tag patterns
-- Custom ruby code for passive and aggressive operations
-
-Sample output is presented on a screenshot below:
-
-![Whatweb Output sample](https://raw.githubusercontent.com/OWASP/wstg/master/document/05-Information_Gathering/images/05-whatweb_sample.png)\
-*Figure 5.8-6: Whatweb Output sample*
-
-### Outdated and Vulnerable Components
-
-Once a component and its version are identified, check whether that version is still supported and whether it has known vulnerabilities. Versions are often disclosed by the markers above, and also by:
-
-- Comment banners at the top of JavaScript and CSS files, such as `/*! jQuery v3.4.1 | (c) JS Foundation and other contributors | jquery.org/license */`.
-- Version numbers in filenames or query strings, such as `bootstrap-4.3.1.min.js` or `style.css?ver=6.2.1`.
-- Publicly accessible files that ship with the component, such as `readme.html`, `CHANGELOG.md`, or `package.json`.
-
-Look up each identified version in vulnerability databases such as the [NVD](https://nvd.nist.gov/), the [GitHub Advisory Database](https://github.com/advisories), and [OSV](https://osv.dev/), as well as in the vendor's own security advisories. Check the vendor's support policy, or a tracker such as [endoflife.date](https://endoflife.date/), to determine whether the version still receives security fixes.
-
-Tools can automate parts of this. For example, [Retire.js](https://retirejs.github.io/retire.js/) detects JavaScript libraries with known vulnerabilities, and [WPScan](https://github.com/wpscanteam/wpscan) reports vulnerable WordPress core, plugin, and theme versions.
-
-A match based on version alone is not proof that the vulnerability is present. Vendors and Linux distributions often backport fixes without changing the version number, and the vulnerable feature may not be in use. See [Network Infrastructure Configuration](https://wstg.owasp.org/latest/05-Information_Gathering/06-Configuration_and_Deployment_Management/01-Network_Infrastructure_Configuration/) for more on reviewing known vulnerabilities and unsupported software, and confirm findings before reporting them.
-
-## Remediation
-
-While efforts can be made to use different cookie names (through changing configs), hiding or changing file/directory paths (through rewriting or source code changes), or removing known headers, such efforts boil down to "security through obscurity". System owners/administrators should recognize that such efforts only slow down the most rudimentary adversaries. The time and effort might be better spent on increasing stakeholder awareness and maintaining solutions.
-
-Keep frameworks, libraries, and other components up to date, and replace components that no longer receive security fixes. Maintaining an inventory of components and their versions, for example with a software bill of materials (SBOM) and software composition analysis (SCA) tooling, makes it easier to find affected components when new vulnerabilities are published.
-
-## Tools
+## 8. Automated Testing
 
 A list of general and well-known tools is presented below. There are also a lot of other utilities, as well as framework-based fingerprinting tools.
 
@@ -279,8 +219,49 @@ A list of general and well-known tools is presented below. There are also a lot 
 - [Retire.js](https://retirejs.github.io/retire.js/)
 - [WPScan](https://github.com/wpscanteam/wpscan)
 
-## References
+Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
+- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
+
+## 11. Vulnerability Verification
+
+- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
+- Record the exact URL, request and response that prove the exposure.
+
+## 12. False Positives
+
+- Default/placeholder pages and intentionally public files are not findings.
+- A version string in a header may be deliberately faked or set by a proxy.
+
+## 13. Common Mistakes
+
+- Going out of scope while pivoting through discovered subdomains or third parties.
+- Reporting discovery (an open directory) as impact without showing what it exposes.
+
+## 14. Remediation
+
+While efforts can be made to use different cookie names (through changing configs), hiding or changing file/directory paths (through rewriting or source code changes), or removing known headers, such efforts boil down to "security through obscurity". System owners/administrators should recognize that such efforts only slow down the most rudimentary adversaries. The time and effort might be better spent on increasing stakeholder awareness and maintaining solutions.
+
+Keep frameworks, libraries, and other components up to date, and replace components that no longer receive security fixes. Maintaining an inventory of components and their versions, for example with a software bill of materials (SBOM) and software composition analysis (SCA) tooling, makes it easier to find affected components when new vulnerabilities are published.
+
+## 15. Reporting
+
+- **Suggested title:** Fingerprint Web Application Framework in `<endpoint / parameter>`
+- **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INFO-08 / WSTG 4.2 WSTG-INFO-08; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/08-Fingerprint_Web_Application_Framework/
 ### Whitepapers
 
 - [Saumil Shah: "An Introduction to HTTP fingerprinting"](https://web.archive.org/web/20190526182734/https://net-square.com/httprint_paper.html)

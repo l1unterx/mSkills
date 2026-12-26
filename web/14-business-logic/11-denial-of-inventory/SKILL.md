@@ -1,13 +1,27 @@
 ---
 name: denial-of-inventory
-description: Testing for Denial of Inventory (WSTG-BUSL-11) during authorized web application security assessments.
+description: "Testing for Denial of Inventory (WSTG-BUSL-11): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Denial of Inventory
 
-Source: OWASP Web Security Testing Guide, WSTG-BUSL-11 — https://wstg.owasp.org/latest/14-Business_Logic/11-Denial_of_Inventory/
+> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify which actions remove business resources from availability.
+- Verify eligibility and aggregate allocation limits across reservation states and booking paths.
+- Demonstrate the effect on another eligible customer and verify recovery.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-BUSL-11 — https://wstg.owasp.org/latest/14-Business_Logic/11-Denial_of_Inventory/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Applications allocate limited business resources, including appointments, products, and rental equipment. Allocation abuse can make those resources unavailable to legitimate customers while the application continues to respond normally. A small number of requests may be sufficient to affect a scarce resource pool.
 
@@ -15,13 +29,27 @@ This test follows resources from allocation through release. It checks whether t
 
 This test provides practical guidance for testing [OAT-021: Denial of Inventory](https://owasp.github.io/www-project-automated-threats-to-web-applications/assets/oats/EN/OAT-021_Denial_of_Inventory.html) within the sensitive business flows described by [API6:2023: Unrestricted Access to Sensitive Business Flows](https://api-security.owasp.org/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify which actions remove business resources from availability.
-- Verify eligibility and aggregate allocation limits across reservation states and booking paths.
-- Demonstrate the effect on another eligible customer and verify recovery.
+- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
+- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
+- File uploads and any trust placed in client-side validation.
 
-## How to Test
+## 5. Prerequisites
+
+- A working test account and a clear understanding of the intended workflow and rules.
+- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Use designated test inventory and agree on limits on the number and duration of holds with the application owner. Demonstrate the impact using a small sample and extrapolate the potential effect on the wider inventory unless the owner explicitly authorizes broader testing. Use a separate account or session to verify whether the test affects other users.
 
@@ -89,14 +117,33 @@ A temporary hold is not necessarily a vulnerability if it follows the intended p
 
 Record the affected resources, duration, number of requests or allocations, and any manual recovery required. Remove all test allocations after testing.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [Process Timing](https://wstg.owasp.org/latest/14-Business_Logic/04-Process_Timing/): transaction duration and unpaid seat holds.
-- [Number of Times a Function Can Be Used Limits](https://wstg.owasp.org/latest/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/): limits on repeated function execution.
-- [Circumvention of Work Flows](https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/): bypassing required steps in a business process.
-- [Payment Functionality](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/#race-conditions): race conditions affecting inventory and resource allocation.
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing. Always confirm automated results manually.
 
-## Remediation
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare the outcome of the abused flow against the intended business rule, not a technical error.
+- Look for the application accepting states it should reject (negative totals, skipped steps).
+
+## 11. Vulnerability Verification
+
+- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
+
+## 12. False Positives
+
+- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
+
+## 13. Common Mistakes
+
+- Placing real orders / moving real money; always use test data and confirm it is non-production.
+- Describing the trick without tying it to concrete business impact.
+
+## 14. Remediation
 
 - Complete required eligibility checks before confirming an allocation, and limit the duration of temporary holds.
 - Apply aggregate resource limits across the relevant states and channels. Make quota checks and allocation updates atomic.
@@ -105,3 +152,22 @@ Record the affected resources, duration, number of requests or allocations, and 
 - Provide reconciliation and targeted cancellation procedures that restore capacity without removing legitimate bookings.
 
 Use the business-flow protection guidance in API6:2023 alongside these allocation controls.
+
+## 15. Reporting
+
+- **Suggested title:** Denial of Inventory in `<endpoint / parameter>`
+- **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-BUSL-11; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/11-Denial_of_Inventory/
+
+**Related test cases:**
+
+- [Process Timing](https://wstg.owasp.org/latest/14-Business_Logic/04-Process_Timing/): transaction duration and unpaid seat holds.
+- [Number of Times a Function Can Be Used Limits](https://wstg.owasp.org/latest/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/): limits on repeated function execution.
+- [Circumvention of Work Flows](https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/): bypassing required steps in a business process.
+- [Payment Functionality](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/#race-conditions): race conditions affecting inventory and resource allocation.

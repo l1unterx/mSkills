@@ -1,13 +1,28 @@
 ---
 name: unsafe-consumption-of-apis
-description: Testing for Unsafe Consumption of APIs (WSTG-APIT-11) during authorized web application security assessments.
+description: "Testing for Unsafe Consumption of APIs (WSTG-APIT-11): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Unsafe Consumption of APIs
 
-Source: OWASP Web Security Testing Guide, WSTG-APIT-11 — https://wstg.owasp.org/latest/16-API_Testing/11-Unsafe_Consumption_of_APIs/
+> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the third-party services that the API consumes, the data it exchanges with them, and who can influence what they return.
+- Assess whether the API validates data from third parties and handles their redirects and errors safely.
+- Assess whether the API encrypts its calls to third parties, verifies the server certificate, and applies timeouts and size limits.
+- Determine whether the API sends credentials or unneeded data to third parties.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-APIT-11 — https://wstg.owasp.org/latest/16-API_Testing/11-Unsafe_Consumption_of_APIs/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Many APIs are also clients of other APIs. They ask a payment provider whether a charge succeeded, send an address to an enrichment service, read a profile from an identity provider, or pass a file to a scanning service. In these calls, the API under test is the client, and the answer comes from a system that another organization controls.
 
@@ -23,14 +38,27 @@ The OWASP API Security Top 10 lists this risk as [API10:2023 Unsafe Consumption 
 
 This test treats the API as a client. [Inbound Webhooks](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/) covers requests that a third party sends to the application. [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/) covers requests that you make the server send to a destination of your choice.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the third-party services that the API consumes, the data it exchanges with them, and who can influence what they return.
-- Assess whether the API validates data from third parties and handles their redirects and errors safely.
-- Assess whether the API encrypts its calls to third parties, verifies the server certificate, and applies timeouts and size limits.
-- Determine whether the API sends credentials or unneeded data to third parties.
+- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
+- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
+- Versioned/undocumented endpoints and verbose data in responses.
 
-## How to Test
+## 5. Prerequisites
+
+- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
+- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Use only accounts, services, and data that you own or that the test agreement covers. The third-party service belongs to another organization. Do not attack it, and stay within its terms of use, unless its owner has also authorized the test.
 
@@ -170,18 +198,40 @@ With the mock service or the proxy in place, review the requests that the API se
 
 Secure behavior sends each provider only the data and the credentials that it needs.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [Inbound Webhooks](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/)
-- [API Rate Limiting and Resource Consumption](https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/)
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/)
-- [Server-side URL Redirect](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/24-Server-side_URL_Redirect/)
-- [Injection Testing](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/README/)
-- [Improper Error Handling](https://wstg.owasp.org/latest/16-API_Testing/12-Error_Handling/01-Improper_Error_Handling/)
-- [Weak Transport Layer Security](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/)
-- [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/)
+- [ZAP](https://www.zaproxy.org/) or [Burp Suite](https://portswigger.net/burp), as an intercepting proxy for outbound calls in a test environment
+- [mitmproxy](https://mitmproxy.org/), which can run as a reverse proxy in front of a provider and rewrite its responses
+- [WireMock](https://github.com/wiremock/wiremock), a mock HTTP server that returns prepared responses, redirects, delays, and malformed responses
+- [Toxiproxy](https://github.com/Shopify/toxiproxy), a proxy that adds latency, timeouts, and connection resets to a connection
 
-## Remediation
+Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
+- Compare authorized vs unauthorized calls object by object and function by function.
+
+## 11. Vulnerability Verification
+
+- Replay a call with another user's/role's token and show the object or action it should not reach.
+- For mass assignment, show a privileged field accepted from the client.
+
+## 12. False Positives
+
+- Data the token is entitled to is not excessive exposure.
+- A 200 with filtered/empty data is not broken authorization.
+
+## 13. Common Mistakes
+
+- Enumerating object IDs destructively or at high volume against production.
+- Ignoring GraphQL introspection/aliasing and testing only REST.
+
+## 14. Remediation
 
 - Treat every response from another API as untrusted input. Validate the fields that the application uses, ignore the rest, and encode or parameterize the values where the application uses them, as for user input.
 - Use HTTPS for every integration, and keep certificate and hostname validation enabled.
@@ -194,15 +244,17 @@ Secure behavior sends each provider only the data and the credentials that it ne
 
 The OWASP Application Security Verification Standard (ASVS) 5.0 covers several of these controls in requirements 12.3.1 and 12.3.2 (encrypted outbound connections and certificate validation), 13.2.4 and 13.2.6 (allow lists, timeouts, and retries for outbound connections), and 15.3.2 (redirects). For more detail, see the OWASP [Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [Transport Layer Security](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html), and [Unvalidated Redirects and Forwards](https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html) cheat sheets.
 
-## Tools
+## 15. Reporting
 
-- [ZAP](https://www.zaproxy.org/) or [Burp Suite](https://portswigger.net/burp), as an intercepting proxy for outbound calls in a test environment
-- [mitmproxy](https://mitmproxy.org/), which can run as a reverse proxy in front of a provider and rewrite its responses
-- [WireMock](https://github.com/wiremock/wiremock), a mock HTTP server that returns prepared responses, redirects, delays, and malformed responses
-- [Toxiproxy](https://github.com/Shopify/toxiproxy), a proxy that adds latency, timeouts, and connection resets to a connection
+- **Suggested title:** Unsafe Consumption of APIs in `<endpoint / parameter>`
+- **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-APIT-11; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/16-API_Testing/11-Unsafe_Consumption_of_APIs/
 - [OWASP API Security Top 10 2023: API10:2023 Unsafe Consumption of APIs](https://owasp.org/API-Security/editions/2023/en/0xaa-unsafe-consumption-of-apis/)
 - [OWASP ASVS 5.0 V12: Secure Communication](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x21-V12-Secure-Communication.md)
 - [OWASP ASVS 5.0 V13: Configuration](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x22-V13-Configuration.md)
@@ -212,3 +264,14 @@ The OWASP Application Security Verification Standard (ASVS) 5.0 covers several o
 - [CWE-295: Improper Certificate Validation](https://cwe.mitre.org/data/definitions/295.html)
 - [CWE-319: Cleartext Transmission of Sensitive Information](https://cwe.mitre.org/data/definitions/319.html)
 - [CWE-400: Uncontrolled Resource Consumption](https://cwe.mitre.org/data/definitions/400.html)
+
+**Related test cases:**
+
+- [Inbound Webhooks](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/)
+- [API Rate Limiting and Resource Consumption](https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/)
+- [Server-side URL Redirect](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/24-Server-side_URL_Redirect/)
+- [Injection Testing](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/README/)
+- [Improper Error Handling](https://wstg.owasp.org/latest/16-API_Testing/12-Error_Handling/01-Improper_Error_Handling/)
+- [Weak Transport Layer Security](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/)
+- [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/)

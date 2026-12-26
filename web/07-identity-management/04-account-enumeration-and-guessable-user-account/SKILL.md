@@ -1,13 +1,27 @@
 ---
 name: account-enumeration-and-guessable-user-account
-description: Testing for Account Enumeration and Guessable User Account (WSTG-IDNT-04) during authorized web application security assessments.
+description: "Testing for Account Enumeration and Guessable User Account (WSTG-IDNT-04; WSTG 4.2 WSTG-IDNT-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Account Enumeration and Guessable User Account
 
-Source: OWASP Web Security Testing Guide, WSTG-IDNT-04 — https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/
+> Part of **[07 Identity Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Review processes that pertain to user identification, such as registration and login.
+- Enumerate users where possible through response analysis.
+- Determine whether look-alike or differently normalized identifiers can impersonate, duplicate, or take over an existing account.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-IDNT-04 — https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/
+- **WSTG 4.2:** WSTG-IDNT-04 — Testing for Account Enumeration and Guessable User Account
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 The scope of this test is to verify if it is possible to collect a set of valid usernames by interacting with the authentication mechanism of the application. This test is useful for brute force testing, which checks whether, given a valid username, it is possible to find the corresponding password.
 
@@ -19,13 +33,27 @@ In some cases, a message is received that reveals if the provided credentials ar
 
 > Note: Some applications do not consider usernames sensitive, and may provide functionality that lets you directly view or list usernames. Ensure that you understand the security requirements of the application before reporting issues around username enumeration.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Review processes that pertain to user identification, such as registration and login.
-- Enumerate users where possible through response analysis.
-- Determine whether look-alike or differently normalized identifiers can impersonate, duplicate, or take over an existing account.
+- Registration, invitation and provisioning flows; role and group assignment.
+- Username/email enumeration via login, registration, reset and verification responses.
+- Self-service account creation and any difference between user tiers.
 
-## How to Test
+## 5. Prerequisites
+
+- At least one test account (ideally one per role) and authorization to create accounts.
+- A proxy to compare responses; a word/email list for enumeration where permitted.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 In black-box testing, you know nothing about the specific application, username, application logic, error messages on the login page, or password recovery facilities. If the application is vulnerable, you receive a response message that reveals, directly or indirectly, some information useful for enumerating users.
 
@@ -249,7 +277,39 @@ Verify that the application answers in the same manner for every client request 
 >
 > For example: `Credentials submitted are not valid`
 
-## Remediation
+## 8. Automated Testing
+
+- [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
+- [curl](https://curl.se/)
+- [ffuf](https://github.com/ffuf/ffuf)
+
+Supporting tools for this area: Burp Intruder/Repeater for response diffing; `ffuf` for username lists where authorized.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare responses and timing for valid vs invalid identities — small differences reveal enumeration.
+- Watch for role data in responses that the client should not control.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the oracle with a known-valid and known-invalid identity side by side.
+- For provisioning flaws, show an account reaching a state or role it should not.
+
+## 12. False Positives
+
+- Generic 'if the account exists we sent an email' responses are the secure behavior, not a finding.
+- Rate-limited or CAPTCHA-protected flows may only be partially enumerable.
+
+## 13. Common Mistakes
+
+- Creating excessive real accounts or triggering mass emails to real users.
+- Confusing a verbose error in staging with production behavior.
+
+## 14. Remediation
 
 Ensure the application returns consistent generic error messages in response to an invalid account name, password, or other user credentials entered during the login process.
 
@@ -257,14 +317,17 @@ Ensure default system accounts and test accounts are deleted prior to releasing 
 
 Canonicalize usernames and email addresses in one shared function that is idempotent and used everywhere identifiers are stored or compared, including registration, reset initiation, and reset completion, so each resolves the same input to the same account. For usernames, the [PRECIS username profiles (RFC 8265)](https://www.rfc-editor.org/rfc/rfc8265.html) are a good base, but applying them isn't always idempotent, so repeat the enforcement until the output is stable. PRECIS doesn't cover email addresses, which need their own rules for the domain and local part. Store the canonical form with a unique constraint, reject invisible and control characters, and send password reset and verification emails to the address stored on the account, never to the one submitted in the request. For usernames shown to other users, consider detecting look-alikes with the [Unicode security mechanisms (UTS #39)](https://www.unicode.org/reports/tr39/).
 
-## Tools
+## 15. Reporting
 
-- [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
-- [curl](https://curl.se/)
-- [ffuf](https://github.com/ffuf/ffuf)
+- **Suggested title:** Account Enumeration and Guessable User Account in `<endpoint / parameter>`
+- **Severity:** Account enumeration Low-Medium; provisioning/role flaws Medium-High depending on access gained.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-IDNT-04 / WSTG 4.2 WSTG-IDNT-04; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/
 - [Username Enumeration Vulnerabilities](https://www.gnucitizen.org/blog/username-enumeration-vulnerabilities/)
 - [Prevent WordPress Username Enumeration](https://www.jinsonvarghese.com/prevent-wordpress-username-enumeration/)
 - [Marco Mella, Sun Java Access & Identity Manager Users enumeration](https://www.exploit-db.com/exploits/32762)

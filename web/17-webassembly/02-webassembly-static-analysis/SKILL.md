@@ -1,21 +1,13 @@
 ---
 name: webassembly-static-analysis
-description: Testing for WebAssembly Static Analysis (WSTG-WASM-02) during authorized web application security assessments.
+description: "Testing for WebAssembly Static Analysis (WSTG-WASM-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # WebAssembly Static Analysis
 
-Source: OWASP Web Security Testing Guide, WSTG-WASM-02 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/
+> Part of **[17 WebAssembly Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-Static analysis examines a WebAssembly (Wasm) module without executing it. A Wasm binary has a defined structure made up of standard sections, including types, imports, functions, tables, memory, globals, exports, elements, code, and data. Tooling can display these sections, convert the binary to the WebAssembly text format (WAT), or produce a higher-level representation to help you understand the module.
-
-This test case focuses on identifying the module's structure and obtaining useful representations of its contents. It covers inspecting standard and custom sections, mapping the module interface, extracting embedded data, and analyzing retained metadata. While most current browser modules use the core WebAssembly specification, the WebAssembly Component Model is emerging to provide richer interoperability, which may require newer tooling to parse effectively.
-
-This test also describes an optional, controlled client-side modification that helps validate observations about security-sensitive decisions identified during static inspection. It is a limited behavioral check, not proof that a server-side control is absent. Any security finding should be confirmed and reported under the relevant vulnerability-focused test case.
-
-## Test Objectives
+## 1. Objective
 
 - Identify the module format and enumerate its sections.
 - Inspect imports, exports, types, functions, tables, memory, globals, element segments, code, and data.
@@ -23,7 +15,42 @@ This test also describes an optional, controlled client-side modification that h
 - Map data-segment offsets and inspect retained debug or compiler metadata in depth.
 - Use a controlled modification of a test copy to check whether a security-sensitive decision appears to be enforced only in client-side code.
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-WASM-02 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+Static analysis examines a WebAssembly (Wasm) module without executing it. A Wasm binary has a defined structure made up of standard sections, including types, imports, functions, tables, memory, globals, exports, elements, code, and data. Tooling can display these sections, convert the binary to the WebAssembly text format (WAT), or produce a higher-level representation to help you understand the module.
+
+This test case focuses on identifying the module's structure and obtaining useful representations of its contents. It covers inspecting standard and custom sections, mapping the module interface, extracting embedded data, and analyzing retained metadata. While most current browser modules use the core WebAssembly specification, the WebAssembly Component Model is emerging to provide richer interoperability, which may require newer tooling to parse effectively.
+
+This test also describes an optional, controlled client-side modification that helps validate observations about security-sensitive decisions identified during static inspection. It is a limited behavioral check, not proof that a server-side control is absent. Any security finding should be confirmed and reported under the relevant vulnerability-focused test case.
+
+## 4. Attack Surface
+
+- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
+- Memory handling, host-exposed capabilities, and resource/concurrency limits.
+
+## 5. Prerequisites
+
+- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
+- The module(s) retrieved from the target and authorization for dynamic analysis.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Identify the Module and Enumerate Its Sections
 
@@ -205,18 +232,7 @@ Static inspection may reveal that a Wasm function determines whether a user inte
 - Decompilers and automated extractors provide heuristic findings. Verify important observations against other representations.
 - Always record the tool name, version, commands used, and module hash so the analysis can be reproduced.
 
-## Related Test Cases
-
-- [WebAssembly Reconnaissance (WSTG-WASM-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/)
-- [Bypassing Authorization Schema (WSTG-ATHZ-02)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/09-Authorization/02-Bypassing_Authorization_Schema/)
-- [Integrity Checks (WSTG-BUSL-03)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/14-Business_Logic/03-Integrity_Checks/)
-
-## Remediation
-
-- Minimize exported functions, tables, and globals to expose only the interfaces strictly required by the host application (see [WebAssembly Reconnaissance (WSTG-WASM-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/) for stripping debug and custom metadata sections).
-- Enforce all business logic, authorization, and input validation checks on the server-side. Never rely on client-side WebAssembly to secure sensitive decisions or protect private data.
-
-## Tools
+## 8. Automated Testing
 
 - [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - `wasm-objdump`, `wasm2wat`, `wat2wasm`, `wasm-validate`, and `wasm-decompile`.
 - [wasm-tools](https://github.com/bytecodealliance/wasm-tools) - Bytecode Alliance's low-level tooling for manipulating Wasm modules and components.
@@ -227,9 +243,54 @@ Static inspection may reveal that a Wasm function determines whether a user inte
 - [Ghidra WebAssembly plugin](https://github.com/nneonneo/ghidra-wasm-plugin), [radare2](https://rada.re/), and [Rizin / Cutter](https://rizin.re/) - Disassemblers and decompilers supporting Wasm.
 - [WASM-Hunter](https://github.com/Galaxy-sc/WASM-Hunter) - Automated extraction of function names and structural indicators from Wasm modules.
 
-## References
+Supporting tools for this area: `wabt` (`wasm2wat`, `wasm-objdump`), `twiggy`, browser DevTools (wasm debugging), fuzzing harnesses.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
+- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
+
+## 11. Vulnerability Verification
+
+- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
+
+## 12. False Positives
+
+- Obfuscated or large modules are not vulnerabilities by themselves.
+- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
+
+## 13. Common Mistakes
+
+- Analyzing only static WAT without confirming runtime behavior.
+- Running untrusted modules outside an isolated environment.
+
+## 14. Remediation
+
+- Minimize exported functions, tables, and globals to expose only the interfaces strictly required by the host application (see [WebAssembly Reconnaissance (WSTG-WASM-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/) for stripping debug and custom metadata sections).
+- Enforce all business logic, authorization, and input validation checks on the server-side. Never rely on client-side WebAssembly to secure sensitive decisions or protect private data.
+
+## 15. Reporting
+
+- **Suggested title:** WebAssembly Static Analysis in `<endpoint / parameter>`
+- **Severity:** Memory corruption / host-boundary breaks can be High; recon/static findings Informational-Low.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-WASM-02; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/
 - [WABT `wat2wasm` documentation](https://webassembly.github.io/wabt/doc/wat2wasm.1.html)
 - [WebAssembly Specification: Modules](https://webassembly.github.io/spec/core/syntax/modules.html)
 - [WebAssembly Component Model](https://component-model.bytecodealliance.org/)
 - Lehmann, Kinder, Pradel, ["Everything Old is New Again: Binary Security of WebAssembly"](https://www.usenix.org/system/files/sec20-lehmann.pdf), USENIX Security Symposium, 2020.
+
+**Related test cases:**
+
+- [WebAssembly Reconnaissance (WSTG-WASM-01)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/01-WebAssembly_Reconnaissance/)
+- [Bypassing Authorization Schema (WSTG-ATHZ-02)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/09-Authorization/02-Bypassing_Authorization_Schema/)
+- [Integrity Checks (WSTG-BUSL-03)](https://wstg.owasp.org/latest/17-WebAssembly_Testing/14-Business_Logic/03-Integrity_Checks/)

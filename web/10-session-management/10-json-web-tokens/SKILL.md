@@ -1,24 +1,52 @@
 ---
 name: json-web-tokens
-description: Testing for JSON Web Tokens (WSTG-SESS-10) during authorized web application security assessments.
+description: "Testing for JSON Web Tokens (WSTG-SESS-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # JSON Web Tokens
 
-Source: OWASP Web Security Testing Guide, WSTG-SESS-10 — https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/
+> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Determine whether the JWTs expose sensitive information.
+- Determine whether the JWTs can be tampered with or modified.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-SESS-10 — https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 JSON Web Tokens (JWTs) are cryptographically signed JSON tokens, intended to share claims between systems. They are frequently used as authentication or session tokens, particularly on REST APIs.
 
 JWTs are a common source of vulnerabilities, both in how they are implemented in applications, and in the underlying libraries. As they are used for authentication, a vulnerability can easily result in a complete compromise of the application.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Determine whether the JWTs expose sensitive information.
-- Determine whether the JWTs can be tampered with or modified.
+- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
+- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
+- Any token in URLs, storage, or custom headers.
 
-## How to Test
+## 5. Prerequisites
+
+- One or two test accounts and a proxy to observe cookies/tokens across the flow.
+- Ability to capture requests before, during and after authentication.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Overview
 
@@ -366,25 +394,7 @@ If Service B trusts the IdP signature but omits `aud` validation, an attacker wi
 5. If the high-privilege service accepts the token and performs the action, it is vulnerable to Cross-Service Token Replay due to missing audience validation.
 6. Test issuer confusion separately: if the IdP is multi-tenant or backs multiple environments (e.g., staging and production) with a shared JWKS endpoint, obtain a token issued for a different, lower-trust tenant or application and replay it against the target service. Acceptance indicates that `iss` is either not validated, or validated with a weak comparison (such as prefix or substring matching) instead of exact string equality against the expected trusted issuer.
 
-## Related Test Cases
-
-- [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/10-Session_Management/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/).
-- [Cookies Attributes](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/).
-- [Browser Storage](https://wstg.owasp.org/latest/10-Session_Management/15-Client-side/11-Browser_Storage/).
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/11-Injection/23-Server-Side_Request_Forgery/).
-
-## Remediation
-
-- Use a secure and up to date library to handle JWTs.
-- Ensure that the signature is valid, and that it is using the expected algorithm.
-- Do not trust unverified header parameters such as `jku`, `x5u`, or `jwk` without matching against a strict domain/URI allowlist.
-- Always validate standard claims: ensure `exp` is in the future, `nbf` is in the past, `iss` matches the trusted authorization server, and `aud` strictly matches the expected service identifier.
-- Use a strong HMAC key or a unique private key to sign tokens.
-- Ensure that there is no sensitive information exposed in the payload.
-- Ensure that JWTs are securely stored and transmitted.
-- See the [OWASP JSON Web Tokens Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html).
-
-## Tools
+## 8. Automated Testing
 
 - [hashcat](https://hashcat.net/hashcat/), whose mode 16500 cracks HMAC-signed JWT secrets
 - [John the Ripper](https://github.com/openwall/john)
@@ -397,9 +407,62 @@ If Service B trusts the IdP signature but omits `aud` validation, an attacker wi
     - The JWT tab decodes tokens and generates signature attack payloads, and is scriptable as `gori run jwt`.
 - [OWASP DecodeBox](https://owasp.org/projects/decodebox) - decodes the header and payload of a signed JWT without verifying its signature.
 
-## References
+Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
+- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
+
+## 11. Vulnerability Verification
+
+- Reuse a captured token after logout/timeout to prove it is still valid.
+- For fixation, set a pre-auth session and show it survives authentication.
+
+## 12. False Positives
+
+- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
+- Cookies on non-auth responses may be irrelevant to the session.
+
+## 13. Common Mistakes
+
+- Testing timeout without accounting for sliding renewal on activity.
+- Reporting a missing flag on a non-sensitive cookie as session-critical.
+
+## 14. Remediation
+
+- Use a secure and up to date library to handle JWTs.
+- Ensure that the signature is valid, and that it is using the expected algorithm.
+- Do not trust unverified header parameters such as `jku`, `x5u`, or `jwk` without matching against a strict domain/URI allowlist.
+- Always validate standard claims: ensure `exp` is in the future, `nbf` is in the past, `iss` matches the trusted authorization server, and `aud` strictly matches the expected service identifier.
+- Use a strong HMAC key or a unique private key to sign tokens.
+- Ensure that there is no sensitive information exposed in the payload.
+- Ensure that JWTs are securely stored and transmitted.
+- See the [OWASP JSON Web Tokens Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html).
+
+## 15. Reporting
+
+- **Suggested title:** JSON Web Tokens in `<endpoint / parameter>`
+- **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-SESS-10; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/
 - [RFC 7515 JSON Web Signature (JWS)](https://datatracker.ietf.org/doc/html/rfc7515)
 - [RFC 7519 JSON Web Token (JWT)](https://datatracker.ietf.org/doc/html/rfc7519)
 - [RFC 8725 JSON Web Token Best Current Practices](https://datatracker.ietf.org/doc/html/rfc8725)
 - [OWASP JSON Web Token Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html)
+
+**Related test cases:**
+
+- [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/10-Session_Management/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/).
+- [Cookies Attributes](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/).
+- [Browser Storage](https://wstg.owasp.org/latest/10-Session_Management/15-Client-side/11-Browser_Storage/).
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/11-Injection/23-Server-Side_Request_Forgery/).

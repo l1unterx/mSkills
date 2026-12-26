@@ -1,13 +1,26 @@
 ---
 name: enumerate-infrastructure-and-application-admin-interfaces
-description: Testing for Enumerate Infrastructure and Application Admin Interfaces (WSTG-CONF-04) during authorized web application security assessments.
+description: "Testing for Enumerate Infrastructure and Application Admin Interfaces (WSTG-CONF-04; WSTG 4.2 WSTG-CONF-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Enumerate Infrastructure and Application Admin Interfaces
 
-Source: OWASP Web Security Testing Guide, WSTG-CONF-04 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/
+> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify hidden administrator interfaces and functionality, including cloud, container-orchestration, API-management, and CI/CD management consoles.
+- Check any discovered interface for default, weak, or reused credentials, and for exposure to networks/users beyond those intended.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CONF-04 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/
+- **WSTG 4.2:** WSTG-CONF-05 — Enumerate Infrastructure and Application Admin Interfaces
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Administrator interfaces may be present in the application or on the application server to allow certain users to perform privileged activities on the site. Tests should be undertaken to reveal if and how this privileged functionality can be accessed by an unauthorized or standard user.
 
@@ -20,12 +33,28 @@ An application may require an administrator interface to enable a privileged use
 
 In many instances, such interfaces do not have sufficient controls to protect them from unauthorized access. Testing is aimed at discovering these administrator interfaces and accessing functionality intended for the privileged users.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify hidden administrator interfaces and functionality, including cloud, container-orchestration, API-management, and CI/CD management consoles.
-- Check any discovered interface for default, weak, or reused credentials, and for exposure to networks/users beyond those intended.
+- Web/app server, TLS, and platform defaults; admin consoles and management ports.
+- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
+- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
 
-## How to Test
+## 5. Prerequisites
+
+- Authorization to probe infrastructure and send non-standard requests/methods.
+- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
+- Confirmation of which hosts are production vs staging.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -166,7 +195,7 @@ For any admin-type interface found via the above (classic or modern), perform th
 - Confirm TLS is enforced and that the interface isn't accepting plaintext HTTP for credential submission.
 - Where the interface exposes a setup/first-run wizard, confirm it cannot be re-triggered or reached post-deployment to claim an admin account.
 
-## Tools
+## 8. Automated Testing
 
 Several tools can assist in identifying hidden administrator interfaces and functionality, including:
 
@@ -177,8 +206,47 @@ Several tools can assist in identifying hidden administrator interfaces and func
 - [kube-hunter](https://github.com/aquasecurity/kube-hunter) - identifies exposed Kubernetes API server, kubelet, and dashboard endpoints. It is no longer actively developed, and Aqua Security recommends [Trivy](https://github.com/aquasecurity/trivy) for scanning clusters.
 - [SecLists - Default Credentials](https://github.com/danielmiessler/SecLists/tree/master/Passwords/Default-Credentials)
 
-## References
+Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
+- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
+
+## 11. Vulnerability Verification
+
+- Reproduce the misconfiguration with a clean request and capture the full response.
+- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
+
+## 12. False Positives
+
+- A missing header on a redirect or static asset may not be exploitable.
+- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
+
+## 13. Common Mistakes
+
+- Enabling or changing server configuration (e.g. methods) during a test.
+- Reporting a missing header without an exploit path or context.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Enumerate Infrastructure and Application Admin Interfaces in `<endpoint / parameter>`
+- **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CONF-04 / WSTG 4.2 WSTG-CONF-05; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/
 - [Cirt: Default Password list](https://cirt.net/passwords)
 - [FuzzDB can be used to do brute force browsing admin login path](https://github.com/fuzzdb-project/fuzzdb/blob/master/discovery/predictable-filepaths/login-file-locations/Logins.txt)
 - [Common admin or debugging parameters](https://github.com/fuzzdb-project/fuzzdb/blob/master/attack/business-logic/CommonDebugParamNames.txt)

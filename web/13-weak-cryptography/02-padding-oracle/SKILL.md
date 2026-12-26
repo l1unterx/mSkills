@@ -1,13 +1,26 @@
 ---
 name: padding-oracle
-description: Testing for Padding Oracle (WSTG-CRYP-02) during authorized web application security assessments.
+description: "Testing for Padding Oracle (WSTG-CRYP-02; WSTG 4.2 WSTG-CRYP-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Padding Oracle
 
-Source: OWASP Web Security Testing Guide, WSTG-CRYP-02 — https://wstg.owasp.org/latest/13-Weak_Cryptography/02-Padding_Oracle/
+> Part of **[13 Weak Cryptography](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify encrypted messages that rely on padding.
+- Attempt to break the padding of the encrypted messages and analyze the returned error messages for further analysis.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CRYP-02 — https://wstg.owasp.org/latest/13-Weak_Cryptography/02-Padding_Oracle/
+- **WSTG 4.2:** WSTG-CRYP-02 — Testing for Padding Oracle
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 A padding oracle is a function of an application which decrypts encrypted data provided by the client, for example internal session state stored on the client, and leaks the state of the validity of the padding after decryption. The existence of a padding oracle allows an attacker to decrypt encrypted data and encrypt arbitrary data without knowledge of the key used for these cryptographic operations. This can lead to leakage of sensitive data or to privilege escalation vulnerabilities, if integrity of the encrypted data is assumed by the application.
 
@@ -27,12 +40,27 @@ The padding oracle attack enables an attacker to decrypt encrypted data without 
 
 A padding oracle attack also enables an attacker to encrypt arbitrary plain texts without knowledge of the used key and cipher. If the application assumes that integrity and authenticity of the decrypted data is given, an attacker could be able to manipulate internal session state and possibly gain higher privileges.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify encrypted messages that rely on padding.
-- Attempt to break the padding of the encrypted messages and analyze the returned error messages for further analysis.
+- TLS configuration, certificate validity, and protocol/cipher negotiation.
+- Data in transit over cleartext channels; stored/transmitted tokens and their algorithms.
+- Padding/MAC handling and custom or weak cryptographic primitives.
 
-## How to Test
+## 5. Prerequisites
+
+- `testssl.sh`/`sslscan`/`openssl s_client`, `nmap` ssl scripts, and a proxy.
+- Network position to observe cleartext where relevant (authorized).
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -82,14 +110,51 @@ Verify that all places where encrypted data from the client, that should only be
 
 [Visualization of the decryption process](https://erlend.oftedal.no/blog/poet/)
 
-## Tools
+## 8. Automated Testing
 
 - [PadBuster](https://github.com/AonCyberLabs/PadBuster)
 - [padre](https://github.com/glebarez/padre)
 - [python-paddingoracle](https://github.com/mwielgoszewski/python-paddingoracle)
 
-## References
+Supporting tools for this area: `testssl.sh`, `sslscan`, `openssl s_client`, `nmap --script ssl-*`.
 
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Map each weakness to what the server actually negotiates, and whether it is exploitable in context.
+- Check certificate chain, hostname, expiry and trust, not just cipher lists.
+
+## 11. Vulnerability Verification
+
+- Confirm with a real handshake or captured packet rather than a scanner banner alone.
+
+## 12. False Positives
+
+- Legacy protocol *offered* but never negotiated by real clients may be low risk — state the context.
+- Self-signed certs on internal/staging hosts may be acceptable by policy.
+
+## 13. Common Mistakes
+
+- Equating a scanner's grade with exploitability without an attack scenario.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Padding Oracle in `<endpoint / parameter>`
+- **Severity:** Cleartext transmission of secrets Medium-High; weak-but-not-negotiated config often Low.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CRYP-02 / WSTG 4.2 WSTG-CRYP-02; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/13-Weak_Cryptography/02-Padding_Oracle/
 - [Wikipedia - Padding Oracle Attack](https://en.wikipedia.org/wiki/Padding_oracle_attack)
 - [OWASP Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)
 - [Juliano Rizzo, Thai Duong, "Practical Padding Oracle Attacks"](https://www.usenix.org/event/woot10/tech/full_papers/Rizzo.pdf)

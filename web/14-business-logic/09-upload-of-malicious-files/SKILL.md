@@ -1,13 +1,30 @@
 ---
 name: upload-of-malicious-files
-description: Testing for Upload of Malicious Files (WSTG-BUSL-09) during authorized web application security assessments.
+description: "Testing for Upload of Malicious Files (WSTG-BUSL-09; WSTG 4.2 WSTG-BUSL-09): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Upload of Malicious Files
 
-Source: OWASP Web Security Testing Guide, WSTG-BUSL-09 — https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/
+> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the file upload functionality.
+- Review the project documentation to identify what file types are considered acceptable, and what types would be considered dangerous or malicious.
+    - If documentation is not available then consider what would be appropriate based on the purpose of the application.
+- Determine how the uploaded files are processed.
+- Obtain or create a set of malicious files for testing.
+- Try to upload the malicious files to the application and determine whether it is accepted and processed.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-BUSL-09 — https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/
+- **WSTG 4.2:** WSTG-BUSL-09 — Test Upload of Malicious Files
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Many application’s business processes allow users to upload data to them. Although input validation is widely understood for text-based input fields, it is more complicated to implement when files are accepted. Although many sites implement simple restrictions based on a list of permitted (or blocked) extensions, this is not sufficient to prevent attackers from uploading legitimate file types that have malicious contents.
 
@@ -21,16 +38,27 @@ The application may allow the upload of malicious files that include exploits or
 
 A common example of this vulnerability is an application such as a blog or forum that allows users to upload images and other media files. While these are considered safe, if an attacker is able to upload executable code (such as a PHP script), this could allow them to execute operating system commands, read and modify information in the filesystem, access the back-end database and fully compromise the server.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the file upload functionality.
-- Review the project documentation to identify what file types are considered acceptable, and what types would be considered dangerous or malicious.
-    - If documentation is not available then consider what would be appropriate based on the purpose of the application.
-- Determine how the uploaded files are processed.
-- Obtain or create a set of malicious files for testing.
-- Try to upload the malicious files to the application and determine whether it is accepted and processed.
+- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
+- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
+- File uploads and any trust placed in client-side validation.
 
-## How to Test
+## 5. Prerequisites
+
+- A working test account and a clear understanding of the intended workflow and rules.
+- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Malicious File Types
 
@@ -223,25 +251,52 @@ When there is file upload feature supported, the following API/methods are commo
 - C/C++: `open`, `fopen`
 - PHP: `move_uploaded_file()`, `Readfile`, `file_put_contents()`, `file()`, `parse_ini_file()`, `copy()`, `fopen()`, `include()`, `require()`
 
-## Related Test Cases
-
-- [Review Old Backup and Unreferenced Files for Sensitive Information](https://wstg.owasp.org/latest/14-Business_Logic/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/)
-- [XML Injection](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/10-XML_Injection/)
-- [Upload of Unexpected File Types](https://wstg.owasp.org/latest/14-Business_Logic/08-Upload_of_Unexpected_File_Types/)
-
-## Remediation
-
-Fully protecting against malicious file upload can be complex, and the exact steps required will vary depending on the types of files that are uploaded, and how the files are processed or parsed on the server. This is discussed more fully in the [File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
-
-## Tools
+## 8. Automated Testing
 
 - Metasploit's payload generation functionality
 - Intercepting proxy
 - [Upload Scanner](https://portswigger.net/bappstore/b2244cbb6953442cb3c82fa0a0d908fa) Burp Suite extension
 - [ExifTool](https://exiftool.org/) for reading and writing file metadata
 
-## References
+Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare the outcome of the abused flow against the intended business rule, not a technical error.
+- Look for the application accepting states it should reject (negative totals, skipped steps).
+
+## 11. Vulnerability Verification
+
+- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
+
+## 12. False Positives
+
+- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
+
+## 13. Common Mistakes
+
+- Placing real orders / moving real money; always use test data and confirm it is non-production.
+- Describing the trick without tying it to concrete business impact.
+
+## 14. Remediation
+
+Fully protecting against malicious file upload can be complex, and the exact steps required will vary depending on the types of files that are uploaded, and how the files are processed or parsed on the server. This is discussed more fully in the [File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
+## 15. Reporting
+
+- **Suggested title:** Upload of Malicious Files in `<endpoint / parameter>`
+- **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-BUSL-09 / WSTG 4.2 WSTG-BUSL-09; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/
 - [OWASP - File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
 - [OWASP - Unrestricted File Upload](https://owasp.org/www-community/vulnerabilities/Unrestricted_File_Upload)
 - [Why File Upload Forms are a Major Security Threat](https://www.acunetix.com/websitesecurity/upload-forms-threat/)
@@ -256,3 +311,9 @@ Fully protecting against malicious file upload can be complex, and the exact ste
 - [OWASP LLM Prompt Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html)
 - [Greshake et al.: "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection"](https://arxiv.org/abs/2302.12173)
 - [OWASP AI Testing Guide](https://owasp.org/projects/ai-testing-guide)
+
+**Related test cases:**
+
+- [Review Old Backup and Unreferenced Files for Sensitive Information](https://wstg.owasp.org/latest/14-Business_Logic/06-Configuration_and_Deployment_Management/03-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information/)
+- [XML Injection](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/10-XML_Injection/)
+- [Upload of Unexpected File Types](https://wstg.owasp.org/latest/14-Business_Logic/08-Upload_of_Unexpected_File_Types/)

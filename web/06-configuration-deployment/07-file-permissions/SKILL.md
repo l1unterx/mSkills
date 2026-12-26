@@ -1,25 +1,54 @@
 ---
 name: file-permissions
-description: Testing for File Permissions (WSTG-CONF-07) during authorized web application security assessments.
+description: "Testing for File Permissions (WSTG-CONF-07; WSTG 4.2 WSTG-CONF-09): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # File Permissions
 
-Source: OWASP Web Security Testing Guide, WSTG-CONF-07 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/07-File_Permissions/
+> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
-
-When a resource is given a permissions setting that provides access to a wider range of actors than required, it could lead to the exposure of sensitive information, or the modification of that resource by unintended parties. This is especially dangerous when the resource is related to program configuration, execution, or sensitive user data.
-
-A clear example would be an executable file that can be run by unauthorized users. For another example, consider account information or a token value used to access an API. These are increasingly seen in modern web services and microservices, and may be stored in a configuration file that has world-readable permissions by default upon installation. Such sensitive data could be exposed either by malicious internal actors within the host system or by remote attackers. The latter may have compromised the service through other vulnerabilities, while gaining only normal user privileges.
-
-## Test Objectives
+## 1. Objective
 
 - Review and identify any rogue file permissions on the host filesystem, in container images/filesystems, and on cloud storage objects.
 - Assess whether Kubernetes volume mounts and `securityContext` settings enforce least-privilege access to files and secrets.
 - Identify secrets stored with overly broad permissions, wherever they are held (filesystem, container image, orchestration secret store, cloud secrets manager export, CI artifacts).
 
-## How to Test
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CONF-07 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/07-File_Permissions/
+- **WSTG 4.2:** WSTG-CONF-09 — Test File Permission
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
+
+When a resource is given a permissions setting that provides access to a wider range of actors than required, it could lead to the exposure of sensitive information, or the modification of that resource by unintended parties. This is especially dangerous when the resource is related to program configuration, execution, or sensitive user data.
+
+A clear example would be an executable file that can be run by unauthorized users. For another example, consider account information or a token value used to access an API. These are increasingly seen in modern web services and microservices, and may be stored in a configuration file that has world-readable permissions by default upon installation. Such sensitive data could be exposed either by malicious internal actors within the host system or by remote attackers. The latter may have compromised the service through other vulnerabilities, while gaining only normal user privileges.
+
+## 4. Attack Surface
+
+- Web/app server, TLS, and platform defaults; admin consoles and management ports.
+- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
+- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
+
+## 5. Prerequisites
+
+- Authorization to probe infrastructure and send non-standard requests/methods.
+- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
+- Confirmation of which hosts are production vs staging.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Traditional OS/Filesystem Permissions
 
@@ -89,14 +118,7 @@ Regardless of where secrets live (filesystem, container image, Kubernetes `Secre
 - Secrets are not committed into container image layers or accessible via `docker history`/layer inspection even if removed in a later layer.
 - Secrets pulled into CI build artifacts or logs do not end up in world-readable build caches or artifact storage with default (often permissive) ACLs.
 
-## Remediation
-
-- Set the permissions of files and directories properly so that unauthorized users cannot access critical resources, applying least privilege on the host, in container images, and at the orchestration layer.
-- In containers, avoid running as root and avoid `chmod -R 777`/similar broad-permission workarounds; fix the underlying ownership/UID mismatch instead.
-- In Kubernetes, set `securityContext` (`runAsNonRoot`, `readOnlyRootFilesystem`, `fsGroup`) and a restrictive `defaultMode` on `Secret`/`ConfigMap` volumes.
-- In cloud storage, enable public-access blocking by default and grant access via scoped IAM roles/policies rather than broad ACLs or long-lived, wide-scope SAS tokens.
-
-## Tools
+## 8. Automated Testing
 
 - [Windows AccessEnum](https://learn.microsoft.com/en-us/sysinternals/downloads/accessenum)
 - [Windows AccessChk](https://learn.microsoft.com/en-us/sysinternals/downloads/accesschk)
@@ -106,8 +128,50 @@ Regardless of where secrets live (filesystem, container image, Kubernetes `Secre
 - [ScoutSuite - Multi-cloud security auditing (AWS/Azure/GCP)](https://github.com/nccgroup/ScoutSuite)
 - [Prowler - AWS/Azure/GCP security assessment](https://github.com/prowler-cloud/prowler)
 
-## References
+Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
+- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
+
+## 11. Vulnerability Verification
+
+- Reproduce the misconfiguration with a clean request and capture the full response.
+- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
+
+## 12. False Positives
+
+- A missing header on a redirect or static asset may not be exploitable.
+- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
+
+## 13. Common Mistakes
+
+- Enabling or changing server configuration (e.g. methods) during a test.
+- Reporting a missing header without an exploit path or context.
+
+## 14. Remediation
+
+- Set the permissions of files and directories properly so that unauthorized users cannot access critical resources, applying least privilege on the host, in container images, and at the orchestration layer.
+- In containers, avoid running as root and avoid `chmod -R 777`/similar broad-permission workarounds; fix the underlying ownership/UID mismatch instead.
+- In Kubernetes, set `securityContext` (`runAsNonRoot`, `readOnlyRootFilesystem`, `fsGroup`) and a restrictive `defaultMode` on `Secret`/`ConfigMap` volumes.
+- In cloud storage, enable public-access blocking by default and grant access via scoped IAM roles/policies rather than broad ACLs or long-lived, wide-scope SAS tokens.
+
+## 15. Reporting
+
+- **Suggested title:** File Permissions in `<endpoint / parameter>`
+- **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CONF-07 / WSTG 4.2 WSTG-CONF-09; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/07-File_Permissions/
 - [CWE-732: Incorrect Permission Assignment for Critical Resource](https://cwe.mitre.org/data/definitions/732.html)
 - [Kubernetes: Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)
 - [Kubernetes: Secrets - defaultMode](https://kubernetes.io/docs/tasks/inject-data-application/distribute-credentials-secure/#set-posix-permissions-for-secret-keys)

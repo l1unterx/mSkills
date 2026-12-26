@@ -1,13 +1,25 @@
 ---
 name: format-string-injection
-description: Testing for Format String Injection (WSTG-INJT-09) during authorized web application security assessments.
+description: "Testing for Format String Injection (WSTG-INJT-09; WSTG 4.2 WSTG-INPV-13): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Format String Injection
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-09 — https://wstg.owasp.org/latest/11-Injection/09-Format_String_Injection/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Assess whether injecting format string conversion specifiers into user-controlled fields causes undesired behavior from the application.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-09 — https://wstg.owasp.org/latest/11-Injection/09-Format_String_Injection/
+- **WSTG 4.2:** WSTG-INPV-13 — Testing for Buffer Overflow
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 A format string is a null-terminated character sequence that also contains conversion specifiers interpreted or converted at runtime. If server-side code [concatenates a user's input with a format string](https://www.invicti.com/blog/web-security/string-concatenation-format-string-vulnerabilities), an attacker can append additional conversion specifiers to cause a runtime error, information disclosure, or buffer overflow.
 
@@ -49,11 +61,28 @@ System.out.printf(userName);
 
 In this particular example, if the attacker set their `userName` to have one or more conversion specifiers, there would be unwanted behavior. The C example would [print out memory contents](https://www.defcon.org/images/defcon-18/dc-18-presentations/Haas/DEFCON-18-Haas-Adv-Format-String-Attacks.pdf) if `userName` contained `%p%p%p%p%p`, and it can corrupt memory contents if there is a `%n` in the string. In the Java example, a `username` containing any specifier that needs an input (including `%x` or `%s`) would cause the program to crash with `IllegalFormatException`. Although the examples are still subject to other problems, the vulnerability can be fixed by printf arguments of `printf("DEBUG Current user: %s", userName)`.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Assess whether injecting format string conversion specifiers into user-controlled fields causes undesired behavior from the application.
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Tests include analysis of the code and injecting conversion specifiers as user input to the application under test.
 
@@ -128,3 +157,47 @@ alice                   [Status: 200, Size: 11, Words: 2, Lines: 1, Duration: 2m
 ```
 
 The above result validates the application's weakness to the injection of C-like conversion specifiers `%s` and `%p`. The vulnerable code passes no arguments to `printf()`, so PHP raises an `ArgumentCountError` for both payloads: it checks the argument count before validating the specifiers, so even the unsupported `%p` fails this way rather than with the `ValueError` that PHP raises for an unknown specifier when an argument is supplied. If the application shows errors, the response may instead have status 200 and contain the error message, so also compare the response sizes.
+
+## 8. Automated Testing
+
+No test-specific tooling is mandated by WSTG. Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation. Always confirm automated results manually.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+## 11. Vulnerability Verification
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+## 12. False Positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+## 13. Common Mistakes
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Format String Injection in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-09 / WSTG 4.2 WSTG-INPV-13; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/09-Format_String_Injection/

@@ -1,13 +1,28 @@
 ---
 name: passkeys-and-webauthn
-description: Testing for Passkeys and WebAuthn (WSTG-ATHN-12) during authorized web application security assessments.
+description: "Testing for Passkeys and WebAuthn (WSTG-ATHN-12): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Passkeys and WebAuthn
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-12 — https://wstg.owasp.org/latest/08-Authentication/12-Passkeys_and_WebAuthn/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Determine whether the RP verifies the challenge, origin and RP ID on registration and authentication.
+- Assess whether recovery and fallback paths weaken the protection that passkeys provide.
+- Determine whether adding, listing and removing credentials is protected.
+- Assess how the RP handles user identification and the data it stores for credentials.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-12 — https://wstg.owasp.org/latest/08-Authentication/12-Passkeys_and_WebAuthn/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 [Web Authentication (WebAuthn)](https://www.w3.org/TR/webauthn-3/) is a browser standard that lets a website sign users in with public-key cryptography instead of, or in addition to, a password. A passkey is a WebAuthn credential that the user can use across devices, usually synced by the platform or kept on a security key.
 
@@ -17,14 +32,28 @@ These properties remove most password attacks. The weaknesses that remain are in
 
 This page covers what is specific to WebAuthn. For second-factor use of other methods, see [Multi-Factor Authentication (MFA)](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/). For recovery flows, see [Weak Password Change or Reset Functionalities](https://wstg.owasp.org/latest/08-Authentication/08-Weak_Password_Change_or_Reset_Functionalities/).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Determine whether the RP verifies the challenge, origin and RP ID on registration and authentication.
-- Assess whether recovery and fallback paths weaken the protection that passkeys provide.
-- Determine whether adding, listing and removing credentials is protected.
-- Assess how the RP handles user identification and the data it stores for credentials.
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
 
-## How to Test
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Observe the Registration and Authentication Calls
 
@@ -95,7 +124,40 @@ A passkey protects an account only if the other ways in are as strong.
 - Check that registering a credential cannot overwrite the `user.id` or credential of another user, for example by sending a modified `user` object in the registration request.
 - Check whether the login with `allowCredentials` reveals which accounts exist or which have passkeys (user enumeration). See [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/08-Authentication/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/).
 
-## Remediation
+## 8. Automated Testing
+
+- Chromium DevTools WebAuthn panel (virtual authenticators)
+- [Burp Suite](https://portswigger.net/burp)
+- [ZAP](https://www.zaproxy.org/)
+- [webauthn.io](https://webauthn.io/) (a demo RP for comparing behavior)
+
+Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
 
 - Generate a new random challenge on the server for each ceremony, bind it to the session, and accept it once.
 - Verify the origin, RP ID hash, ceremony type, signature and credential on every response, using a maintained WebAuthn library.
@@ -106,15 +168,17 @@ A passkey protects an account only if the other ways in are as strong.
 - Reject cross-origin responses unless the RP is meant to be embedded, and list only origins the organization controls in `/.well-known/webauthn`.
 - Only rely on the authenticator model when attestation is requested and verified.
 
-## Tools
+## 15. Reporting
 
-- Chromium DevTools WebAuthn panel (virtual authenticators)
-- [Burp Suite](https://portswigger.net/burp)
-- [ZAP](https://www.zaproxy.org/)
-- [webauthn.io](https://webauthn.io/) (a demo RP for comparing behavior)
+- **Suggested title:** Passkeys and WebAuthn in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-12; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/12-Passkeys_and_WebAuthn/
 - [W3C: Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/)
 - [FIDO Alliance: Passkeys](https://fidoalliance.org/passkeys/)
 - [MDN: Web Authentication API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)

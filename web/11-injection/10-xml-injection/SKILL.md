@@ -1,24 +1,53 @@
 ---
 name: xml-injection
-description: Testing for XML Injection (WSTG-INJT-10) during authorized web application security assessments.
+description: "Testing for XML Injection (WSTG-INJT-10; WSTG 4.2 WSTG-INPV-07): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # XML Injection
 
-Source: OWASP Web Security Testing Guide, WSTG-INJT-10 — https://wstg.owasp.org/latest/11-Injection/10-XML_Injection/
+> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify XML injection points.
+- Assess the types of exploits that can be attained and their severities.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INJT-10 — https://wstg.owasp.org/latest/11-Injection/10-XML_Injection/
+- **WSTG 4.2:** WSTG-INPV-07 — Testing for XML Injection
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 XML Injection testing is when a tester tries to inject or manipulate an XML document within an application. If the XML parser fails to contextually validate data or is insecurely configured, the test will yield a positive result.
 
 This section describes practical examples of XML Injection. First, an XML-based communication API will be defined and its working principles explained. Then, the discovery method is demonstrated, which inserts XML metacharacters. Once the first step is accomplished, the tester will have information about the XML structure, making it possible to inject XML data and tags (Tag Injection), or exploit the parser's configuration to access local and remote resources (XML External Entity / XXE Injection).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify XML injection points.
-- Assess the types of exploits that can be attained and their severities.
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
 
-## How to Test
+## 5. Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Suppose there is a modern web application or web service (such as a SOAP or RESTful API) that accepts XML formatting for user registration.
 
@@ -459,52 +488,41 @@ Many current XML parsing libraries and frameworks now ship with external entity 
 
 Testers should therefore test every XML-consuming code path independently rather than assuming that securing one API endpoint secures the whole application.
 
-## White-Box Testing
+## 8. Automated Testing
 
-When reviewing source code, check if the XML parsers are securely configured to disable `DOCTYPE`, external DTDs, and external parameter entities.
+- [XML Injection Fuzz Strings (from wfuzz tool)](https://github.com/xmendez/wfuzz/blob/master/wordlist/Injections/XML.txt)
+- [XXEinjector](https://github.com/enjoiz/XXEinjector), to automate out-of-band XXE file retrieval
+- [oxml_xxe](https://github.com/BuffaloWill/oxml_xxe) and [docem](https://github.com/whitel1st/docem), to embed XXE payloads in Office documents and other XML-based file formats for upload testing
+- [interactsh](https://github.com/projectdiscovery/interactsh) or Burp Collaborator, to receive out-of-band callbacks from blind XXE
+- [dtd-finder](https://github.com/GoSecure/dtd-finder) - a list of known local DTD file paths, plus a scanner that can enumerate DTDs present on a filesystem or inside a container/Docker image, useful for the local-DTD-repurposing technique above.
 
-For comprehensive secure configuration snippets across all languages, refer to the [OWASP XML External Entity (XXE) Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html).
+Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
 
-### Java
+## 9. Practical Examples
 
-The following Java APIs may be vulnerable to XXE if not configured properly:
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
 
-- `javax.xml.parsers.DocumentBuilder` / `DocumentBuilderFactory`
-- `javax.xml.parsers.SAXParser` / `SAXParserFactory`
-- `javax.xml.stream.XMLInputFactory`
-- `javax.xml.transform.TransformerFactory` / `SAXTransformerFactory`
-- `org.xml.sax.XMLReader` / `EntityResolver`
-- `org.dom4j.io.SAXReader`
-- `org.jdom2.input.SAXBuilder`
-- `Xerces`: `DOMParser`, `SAXParser`, `XMLParser`
+## 10. Response Analysis
 
-> Note: Third-party libraries that process XML-based formats (such as Apache POI for OOXML documents) can also introduce XXE and XEE vulnerabilities. When reviewing code, look for historical vulnerability keywords such as `XSSFExportToXml` or insecure OPC SAX configurations. Always verify the library version against known security advisories (e.g., [Apache POI CVE Details](https://www.cvedetails.com/vulnerability-list/vendor_id-45/product_id-22766/Apache-POI.html)) rather than assuming they are safe by default.
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
 
-### C / C++
+## 11. Vulnerability Verification
 
-The following source code keywords may indicate vulnerable implementations:
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
 
-- libxml2: `xmlCtxtReadMemory`, `xmlCtxtUseOptions`, `xmlParseInNodeContext`, `xmlReadDoc`, `xmlReadFd`, `xmlReadFile`, `xmlReadIO`, `xmlReadMemory`, `xmlCtxtReadDoc`, `xmlCtxtReadFd`, `xmlCtxtReadFile`, `xmlCtxtReadIO`
-- libxerces-c: `XercesDOMParser`, `SAXParser`, `SAX2XMLReader`
+## 12. False Positives
 
-### Python
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
 
-The following packages and functions should be reviewed:
+## 13. Common Mistakes
 
-- `xml.etree.ElementTree` and `xml.dom.minidom`: While these do not expand external entities by default in current CPython versions, they can still be susceptible to entity-expansion-style Denial of Service (DoS) and other edge cases.
-- `lxml`: Check if the parser is explicitly instantiated with `resolve_entities=True` (and `no_network=False`), which enables XXE.
-- Recommendation: `defusedxml` is the standard drop-in replacement for standard-library XML modules to uniformly mitigate XXE and DoS risks.
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
 
-### Node.js / JavaScript
-
-Look for legacy or loosely configured libraries:
-
-- `libxmljs`: External entity substitution is off by default; look for an explicit `{ noent: true }` option, which re-enables it.
-- `xml2js`: This library relies on pure JavaScript parsers like `sax-js` under the hood. While it does not resolve external entities by default, it can be vulnerable to DoS attacks. Check if the `strict` option is explicitly set to `false`.
-- `xml2json`: This module uses `node-expat` (C/C++ bindings to the Expat parser) under the hood. While Expat is generally safe from classic file-disclosure XXE out of the box, it can be susceptible to XML Entity Expansion (DoS) if not explicitly restricted.
-- `xmldom`: Review for any explicit entity-resolution configurations, as its default behaviors and capabilities have historically varied across versions.
-
-## Remediation
+## 14. Remediation
 
 The most reliable fix for XXE-class issues is to remove the parser's ability to resolve external resources at all, rather than trying to filter or sanitize XML input. General principles, in order of priority:
 
@@ -526,16 +544,17 @@ Quick reference by ecosystem (verify against current documentation for the exact
 
 For authoritative, parser-specific configuration snippets, defer to the [XML External Entity (XXE) Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html), which is maintained separately and updated as parser behavior changes.
 
-## Tools
+## 15. Reporting
 
-- [XML Injection Fuzz Strings (from wfuzz tool)](https://github.com/xmendez/wfuzz/blob/master/wordlist/Injections/XML.txt)
-- [XXEinjector](https://github.com/enjoiz/XXEinjector), to automate out-of-band XXE file retrieval
-- [oxml_xxe](https://github.com/BuffaloWill/oxml_xxe) and [docem](https://github.com/whitel1st/docem), to embed XXE payloads in Office documents and other XML-based file formats for upload testing
-- [interactsh](https://github.com/projectdiscovery/interactsh) or Burp Collaborator, to receive out-of-band callbacks from blind XXE
-- [dtd-finder](https://github.com/GoSecure/dtd-finder) - a list of known local DTD file paths, plus a scanner that can enumerate DTDs present on a filesystem or inside a container/Docker image, useful for the local-DTD-repurposing technique above.
+- **Suggested title:** XML Injection in `<endpoint / parameter>`
+- **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INJT-10 / WSTG 4.2 WSTG-INPV-07; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/11-Injection/10-XML_Injection/
 - [PortSwigger: XML injection](https://portswigger.net/kb/issues/00100700_xml-injection)
 - [Gregory Steuck, "XXE (XML eXternal Entity) attack"](https://seclists.org/bugtraq/2002/Oct/420)
 - [OWASP XXE Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html)

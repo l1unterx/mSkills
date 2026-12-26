@@ -1,13 +1,28 @@
 ---
 name: service-workers
-description: Testing for Service Workers (WSTG-CLNT-18) during authorized web application security assessments.
+description: "Testing for Service Workers (WSTG-CLNT-18): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Service Workers
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-18 — https://wstg.owasp.org/latest/15-Client-side/18-Service_Workers/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the service workers an application registers and the scope each one controls.
+- Determine whether an attacker can influence which script is registered, its scope, or the scripts it loads.
+- Assess whether the worker's cache and fetch handling can expose or substitute sensitive responses.
+- Determine whether a worker keeps running after logout or after a vulnerability is fixed.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-18 — https://wstg.owasp.org/latest/15-Client-side/18-Service_Workers/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 A [service worker](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API) is a script that the browser runs in the background, separate from any page. It sits between the application and the network: it can intercept every request made by the pages it controls, answer them from a cache, and receive push messages and background sync events while no tab is open.
 
@@ -21,14 +36,27 @@ This lifetime and position make a service worker a high-value target:
 
 This page covers what is specific to service workers. For general script injection, see [JavaScript Execution](https://wstg.owasp.org/latest/15-Client-side/02-JavaScript_Execution/) and [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/). For other client-side storage, see [Browser Storage](https://wstg.owasp.org/latest/15-Client-side/11-Browser_Storage/).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the service workers an application registers and the scope each one controls.
-- Determine whether an attacker can influence which script is registered, its scope, or the scripts it loads.
-- Assess whether the worker's cache and fetch handling can expose or substitute sensitive responses.
-- Determine whether a worker keeps running after logout or after a vulnerability is fixed.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Identify Registered Service Workers
 
@@ -90,7 +118,40 @@ If the application uses `postMessage` between pages and the worker, or the Push 
 - Data from a push payload should not be inserted into pages as HTML. Notifications show plain text, but the pages that receive the push data may not.
 - A `notificationclick` handler that opens a URL taken from the payload should only open URLs on expected origins.
 
-## Remediation
+## 8. Automated Testing
+
+- Browser developer tools (Application panel)
+- `chrome://serviceworker-internals` and Firefox's `about:debugging#/runtime/this-firefox`
+- [Burp Suite](https://portswigger.net/burp)
+- [Zed Attack Proxy (ZAP)](https://www.zaproxy.org/)
+
+Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
 
 - Serve the worker script from a fixed, version-controlled path that is not writable by users, and register it with the narrowest scope that works.
 - Do not build the script URL or the scope from user input.
@@ -101,15 +162,17 @@ If the application uses `postMessage` between pages and the worker, or the Push 
 - Validate the origin and shape of every `message` and `push` event.
 - Use a Content Security Policy that restricts `worker-src` and `script-src`.
 
-## Tools
+## 15. Reporting
 
-- Browser developer tools (Application panel)
-- `chrome://serviceworker-internals` and Firefox's `about:debugging#/runtime/this-firefox`
-- [Burp Suite](https://portswigger.net/burp)
-- [Zed Attack Proxy (ZAP)](https://www.zaproxy.org/)
+- **Suggested title:** Service Workers in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-18; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/18-Service_Workers/
 - [W3C: Service Workers](https://www.w3.org/TR/service-workers/)
 - [MDN: Service Worker API](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)
 - [MDN: Using Service Workers](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers)

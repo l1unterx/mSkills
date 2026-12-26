@@ -1,13 +1,28 @@
 ---
 name: attack-surface-identification
-description: Testing for Attack Surface Identification (WSTG-INFO-04) during authorized web application security assessments.
+description: "Testing for Attack Surface Identification (WSTG-INFO-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Attack Surface Identification
 
-Source: OWASP Web Security Testing Guide, WSTG-INFO-04 — https://wstg.owasp.org/latest/05-Information_Gathering/04-Attack_Surface_Identification/
+> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Enumerate all web applications within scope.
+- Identify DNS names, domains, and virtual hosts associated with the target.
+- Discover additional domains and subdomains using passive and active DNS techniques.
+- Analyze digital certificates and Certificate Transparency logs for additional hostnames.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-INFO-04 — https://wstg.owasp.org/latest/05-Information_Gathering/04-Attack_Surface_Identification/
+- **WSTG 4.2:** WSTG-INFO-04 / WSTG-INFO-06 (4.2 split this across *Enumerate Applications on Webserver* and *Identify Application Entry Points*)
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Identifying the attack surface of a web application involves discovering all applications, domains, virtual hosts, and externally exposed services associated with the target infrastructure. This process extends beyond identifying hosted applications and includes DNS enumeration, subdomain discovery, virtual host analysis, non-standard ports, and the review of digital certificates and Certificate Transparency logs.
 
@@ -21,14 +36,28 @@ Other issues affecting the scope of the assessment are represented by web applic
 
 To address these issues, a comprehensive attack surface identification process must be performed.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Enumerate all web applications within scope.
-- Identify DNS names, domains, and virtual hosts associated with the target.
-- Discover additional domains and subdomains using passive and active DNS techniques.
-- Analyze digital certificates and Certificate Transparency logs for additional hostnames.
+- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
+- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
+- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
 
-## How to Test
+## 5. Prerequisites
+
+- A defined, authorized scope (which hosts, domains and IP ranges are in play).
+- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
+- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Web application discovery is a process that aims to identify web applications on a given infrastructure. The latter is usually specified as a set of IP addresses (maybe a net block), but may consist of a set of DNS symbolic names or a mix of the two. This information is handed out prior to the execution of an assessment, be it a classic-style penetration test or an application-focused assessment. In both cases, unless the rules of engagement specify otherwise (for example, test only the application located at the URL `https://www.example.com/`), the assessment should strive to be the most comprehensive in scope, meaning it should identify all the applications accessible through the given target. The following examples examine a few techniques that can be employed to achieve this goal.
 
@@ -341,7 +370,7 @@ With a large number of discovered hosts, screenshotting each one provides a quic
 
 Always respect scope, rate limits, and engagement rules of engagement. Validate ownership of newly discovered assets before deeper testing.
 
-## Tools
+## 8. Automated Testing
 
 - DNS lookup tools such as `nslookup`, `dig`, and `host`
 - Subdomain enumeration and attack-surface mapping tools:
@@ -365,3 +394,45 @@ Always respect scope, rate limits, and engagement rules of engagement. Validate 
 - [Nikto](https://github.com/sullo/nikto)
 - Content / virtual-host discovery: [ffuf](https://github.com/ffuf/ffuf), [feroxbuster](https://github.com/epi052/feroxbuster), [gobuster](https://github.com/OJ/gobuster)
 - Source code analysis for endpoint discovery (white-box or gray-box engagements): [OWASP Noir](https://github.com/owasp-noir/noir), [OWASP Attack Surface Detector](https://owasp.org/projects/attack-surface-detector)
+
+Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
+
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
+- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
+
+## 11. Vulnerability Verification
+
+- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
+- Record the exact URL, request and response that prove the exposure.
+
+## 12. False Positives
+
+- Default/placeholder pages and intentionally public files are not findings.
+- A version string in a header may be deliberately faked or set by a proxy.
+
+## 13. Common Mistakes
+
+- Going out of scope while pivoting through discovered subdomains or third parties.
+- Reporting discovery (an open directory) as impact without showing what it exposes.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Attack Surface Identification in `<endpoint / parameter>`
+- **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-INFO-04; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/04-Attack_Surface_Identification/

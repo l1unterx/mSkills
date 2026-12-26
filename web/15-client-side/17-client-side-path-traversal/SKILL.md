@@ -1,13 +1,27 @@
 ---
 name: client-side-path-traversal
-description: Testing for Client-side Path Traversal (WSTG-CLNT-17) during authorized web application security assessments.
+description: "Testing for Client-side Path Traversal (WSTG-CLNT-17): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Client-side Path Traversal
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-17 — https://wstg.owasp.org/latest/15-Client-side/17-Client-side_Path_Traversal/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify inputs that reach the path of a client-side request.
+- Determine which unintended endpoints, methods, and actions those inputs can reach.
+- Assess the impact, including bypass of anti-CSRF defenses and escalation to Cross Site Scripting.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-17 — https://wstg.owasp.org/latest/15-Client-side/17-Client-side_Path_Traversal/
+- **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Client-side Path Traversal (CSPT) occurs when client-side code places attacker-controlled input into the path of a request that the application itself sends, usually with `fetch` or `XMLHttpRequest`. By injecting `../` sequences, an attacker makes the victim's browser send an authenticated same-origin request to an endpoint the application never intended to call.
 
@@ -23,13 +37,27 @@ The following figure shows the basic flow.
 ![CSPT2CSRF flow](https://raw.githubusercontent.com/OWASP/wstg/master/document/15-Client-side/images/15-cspt2csrf_flow.svg "A source value traverses into an unintended same-origin endpoint")\
 *Figure 15.17-1: A client-side path traversal redirecting a same-origin request to an unintended endpoint*
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify inputs that reach the path of a client-side request.
-- Determine which unintended endpoints, methods, and actions those inputs can reach.
-- Assess the impact, including bypass of anti-CSRF defenses and escalation to Cross Site Scripting.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 Test only against applications you own or are authorized to assess. Use tester-owned accounts and benign canary endpoints, and do not perform state-changing actions against data belonging to other users.
 
@@ -66,30 +94,65 @@ The HTTP method is fixed by the calling code, so a `GET` source can only reach `
 
 Because the back end often accepts extra or unexpected fields, a sink may act even when the request body is fixed by the calling code. Test whether the reachable endpoint ignores the irrelevant body it receives.
 
-## Related Test Cases
+## 8. Automated Testing
 
-- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)
-- [Cross Site Request Forgery](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/05-Cross_Site_Request_Forgery/)
-- [Directory Traversal and File Include](https://wstg.owasp.org/latest/15-Client-side/09-Authorization/01-Directory_Traversal_File_Include/)
-- [Client-side URL Redirect](https://wstg.owasp.org/latest/15-Client-side/04-Client-side_URL_Redirect/)
+- [Burp Suite](https://portswigger.net/burp)
+- [ZAP](https://www.zaproxy.org)
+- [CSPT Burp Extension](https://github.com/doyensec/CSPTBurpExtension)
 
-## Remediation
+Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
+
+## 9. Practical Examples
+
+No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
 
 - Do not place untrusted input into a request path. Where an identifier must be used, validate it against an allow list or a strict pattern, such as digits only. Encoding the value with `encodeURIComponent` stops `/` and `\` from adding path segments, but it leaves `.` and `..` unchanged, so a value of `..` still moves the request up one level. Validation is what prevents that.
 - Prefer passing identifiers as query-string or body parameters that the client sends through a fixed, server-defined path.
 - On the server, enforce a strict schema for each endpoint so that requests carrying unexpected parameters or shapes are rejected rather than acted upon.
 - Be aware that generated API clients often insert string parameters into the path without traversal checks, so apply the same validation in that client code.
 
-## Tools
+## 15. Reporting
 
-- [Burp Suite](https://portswigger.net/burp)
-- [ZAP](https://www.zaproxy.org)
-- [CSPT Burp Extension](https://github.com/doyensec/CSPTBurpExtension)
+- **Suggested title:** Client-side Path Traversal in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-17; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## References
+## 16. Further Reading
 
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/17-Client-side_Path_Traversal/
 - [Doyensec: Exploiting Client-Side Path Traversal to Perform Cross-Site Request Forgery](https://blog.doyensec.com/2024/07/02/cspt2csrf.html)
 - [Doyensec: CSPT2CSRF Whitepaper](https://www.doyensec.com/resources/Doyensec_CSPT2CSRF_Whitepaper.pdf)
 - [Doyensec: CSPT Resources](https://blog.doyensec.com/2025/03/27/cspt-resources.html)
 - [PortSwigger: On-site Request Forgery](https://portswigger.net/blog/on-site-request-forgery)
 - [OWASP Cheat Sheet Series: Cross-Site Request Forgery Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+
+**Related test cases:**
+
+- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)
+- [Cross Site Request Forgery](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/05-Cross_Site_Request_Forgery/)
+- [Directory Traversal and File Include](https://wstg.owasp.org/latest/15-Client-side/09-Authorization/01-Directory_Traversal_File_Include/)
+- [Client-side URL Redirect](https://wstg.owasp.org/latest/15-Client-side/04-Client-side_URL_Redirect/)

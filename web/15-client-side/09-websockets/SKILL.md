@@ -1,13 +1,28 @@
 ---
 name: websockets
-description: Testing for WebSockets (WSTG-CLNT-09) during authorized web application security assessments.
+description: "Testing for WebSockets (WSTG-CLNT-09; WSTG 4.2 WSTG-CLNT-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # WebSockets
 
-Source: OWASP Web Security Testing Guide, WSTG-CLNT-09 — https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/
+> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Identify the usage of WebSockets.
+- Assess its implementation by using the same tests on normal HTTP channels.
+- Verify that authentication and authorization are enforced for the handshake and for every subsequent frame, subscription, and pushed event.
+- Verify that Origin allowlisting uses exact scheme, host, and port comparison.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-CLNT-09 — https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/
+- **WSTG 4.2:** WSTG-CLNT-10 — Testing WebSockets
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 Traditionally, the HTTP protocol only allows one request/response per TCP connection. Asynchronous JavaScript and XML (AJAX) allows clients to send and receive data asynchronously (in the background without a page refresh) to the server, however, AJAX requires the client to initiate the requests and wait for the server responses (half-duplex).
 
@@ -25,14 +40,27 @@ WebSockets can be used over unencrypted TCP or over encrypted TLS. To use unencr
 
 As with any data originating from untrusted sources, the data should be properly sanitized and encoded. See also [A05:2025 Injection](https://owasp.org/Top10/2025/A05_2025-Injection/) (includes XSS).
 
-## Test Objectives
+## 4. Attack Surface
 
-- Identify the usage of WebSockets.
-- Assess its implementation by using the same tests on normal HTTP channels.
-- Verify that authentication and authorization are enforced for the handshake and for every subsequent frame, subscription, and pushed event.
-- Verify that Origin allowlisting uses exact scheme, host, and port comparison.
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
 
-## How to Test
+## 5. Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 ### Black-Box Testing
 
@@ -91,14 +119,53 @@ wscat -c wss://example.com/ws -o https://attacker.example -H "Cookie: session=SE
 
 Gray-box testing is similar to black-box testing. In gray-box testing, the pentester has partial knowledge of the application. The only difference here is that you may have API documentation for the application being tested which includes the expected WebSocket request and responses.
 
-## Tools
+## 8. Automated Testing
 
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
 - [Burp Suite](https://portswigger.net/burp), whose WebSockets history and Repeater can intercept, modify, and replay messages
 - [websocat](https://github.com/vi/websocat) and [wscat](https://github.com/websockets/wscat), command-line WebSocket clients for sending crafted messages and testing the handshake with chosen `Origin` and cookie headers
 
-## References
+Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+## 11. Vulnerability Verification
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+## 12. False Positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+## 13. Common Mistakes
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** WebSockets in `<endpoint / parameter>`
+- **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-CLNT-09 / WSTG 4.2 WSTG-CLNT-10; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/
 - [HTML5 Rocks - Introducing WebSockets: Bringing Sockets to the Web](https://web.dev/articles/websockets-basics)
 - [WHATWG - WebSockets Standard](https://websockets.spec.whatwg.org/#network-intro)
 - [IETF - The WebSocket Protocol](https://datatracker.ietf.org/doc/html/rfc6455)

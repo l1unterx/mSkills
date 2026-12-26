@@ -1,13 +1,25 @@
 ---
 name: bypassing-authentication-schema
-description: Testing for Bypassing Authentication Schema (WSTG-ATHN-03) during authorized web application security assessments.
+description: "Testing for Bypassing Authentication Schema (WSTG-ATHN-03; WSTG 4.2 WSTG-ATHN-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
 ---
 
 # Bypassing Authentication Schema
 
-Source: OWASP Web Security Testing Guide, WSTG-ATHN-03 — https://wstg.owasp.org/latest/08-Authentication/03-Bypassing_Authentication_Schema/
+> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
 
-## Summary
+## 1. Objective
+
+- Ensure that authentication is applied across all services that require it.
+
+## 2. WSTG References
+
+- **WSTG (latest):** WSTG-ATHN-03 — https://wstg.owasp.org/latest/08-Authentication/03-Bypassing_Authentication_Schema/
+- **WSTG 4.2:** WSTG-ATHN-04 — Testing for Bypassing Authentication Schema
+- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
+- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
+- **Report template:** [vulnerability finding](../../../templates/finding.md)
+
+## 3. Technical Background
 
 In computer security, authentication is the process of attempting to verify the digital identity of the sender of a communication. A common example of such a process is the log on process. Testing the authentication schema means understanding how the authentication process works and using that information to circumvent the authentication mechanism.
 
@@ -21,11 +33,28 @@ Problems related to the authentication schema can be found at different stages o
 - In the development phase errors can include the incorrect implementation of input validation functionality or not following the security best practices for the specific language.
 - In the application deployment phase, there may be issues during the application setup (installation and configuration activities) due to a lack in required technical skills or due to the lack of good documentation.
 
-## Test Objectives
+## 4. Attack Surface
 
-- Ensure that authentication is applied across all services that require it.
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
 
-## How to Test
+## 5. Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+## 6. Testing Methodology
+
+1. Confirm scope and authorization (see the rules of engagement).
+2. Map the attack surface for this test (§4).
+3. Test manually, one variable at a time (§7).
+4. Extend coverage with tooling (§8).
+5. Verify and remove false positives (§11–12).
+6. Assess impact and report with evidence (§15).
+
+## 7. Manual Testing
 
 There are several methods of bypassing the authentication schema that is used by a web application:
 
@@ -174,12 +203,51 @@ One possible cause for this issue is character encoding problems between differe
 
 Testing is simple: try and login to an account with a password that is incorrect, but is the same length as a valid one.
 
-## Tools
+## 8. Automated Testing
 
 - [WebGoat](https://owasp.org/www-project-webgoat/)
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
 
-## References
+Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling.
 
+## 9. Practical Examples
+
+Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+
+## 10. Response Analysis
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+## 11. Vulnerability Verification
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+## 12. False Positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+## 13. Common Mistakes
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+## 14. Remediation
+
+Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
+
+## 15. Reporting
+
+- **Suggested title:** Bypassing Authentication Schema in `<endpoint / parameter>`
+- **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
+- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
+- **Mappings:** WSTG-ATHN-03 / WSTG 4.2 WSTG-ATHN-04; add CWE and OWASP Top 10 where applicable.
+- Use the [vulnerability finding template](../../../templates/finding.md).
+
+## 16. Further Reading
+
+- WSTG page: https://wstg.owasp.org/latest/08-Authentication/03-Bypassing_Authentication_Schema/
 - [Niels Teusink: phpBB 2.0.12 authentication bypass](http://blog.teusink.net/2008/12/classic-bug-phpbb-2012-authentication.html)
 - [David Endler: "Session ID Brute Force Exploitation and Prediction"](https://web.archive.org/web/20250711045439/https://www.cgisecurity.com/lib/SessionIDs.pdf)
