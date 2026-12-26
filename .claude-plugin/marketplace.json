@@ -1,0 +1,24 @@
+{
+  "name": "mskills",
+  "owner": {
+    "name": "l1unterx",
+    "url": "https://github.com/l1unterx"
+  },
+  "metadata": {
+    "description": "OWASP WSTG-based web application penetration-testing skills for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "web-pentest",
+      "source": "./",
+      "description": "OWASP WSTG-based web application penetration-testing skills: 137 tests across 14 sections (recon, config, identity, authentication, authorization, session, injection, error handling, crypto, business logic, client-side, API, WebAssembly, reporting), with a shared methodology, checklists and report templates. Authorized testing only.",
+      "category": "security",
+      "tags": [
+        "security",
+        "pentest",
+        "owasp",
+        "wstg"
+      ]
+    }
+  ]
+}

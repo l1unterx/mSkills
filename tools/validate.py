@@ -6,7 +6,9 @@ Run from the repository root:  python3 tools/validate.py
 Exits non-zero on the first category of failure, so it can gate CI.
 """
 from __future__ import annotations
-import os, re, sys, collections
+import json, os, re, sys, collections
+
+from sync_plugin import skill_dirs   # tools/ is on sys.path when this file is run
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
@@ -143,6 +145,28 @@ for path in (checklist, mapping):
     for wid, src in sorted(ids.items()):
         if wid not in text:
             errors.append(f'{rel(path)}: does not list {wid} (used by {src})')
+
+# ----------------------------------------------------------- plugin manifests
+# Claude Code reads only the folders plugin.json lists, so a skill missing from it
+# is silently absent from the installed plugin.
+plugin_json = os.path.join(ROOT, '.claude-plugin', 'plugin.json')
+market_json = os.path.join(ROOT, '.claude-plugin', 'marketplace.json')
+try:
+    plugin = json.load(open(plugin_json, encoding='utf-8'))
+    market = json.load(open(market_json, encoding='utf-8'))
+except (OSError, ValueError) as e:
+    errors.append(f'.claude-plugin: cannot read manifest: {e}')
+else:
+    listed, want = plugin.get('skills', []), skill_dirs(ROOT)
+    for d in sorted(set(want) - set(listed)):
+        errors.append(f'{rel(plugin_json)}: skill folder not listed: {d} '
+                      '(run python3 tools/sync_plugin.py)')
+    for d in sorted(set(listed) - set(want)):
+        errors.append(f'{rel(plugin_json)}: lists a folder with no SKILL.md: {d} '
+                      '(run python3 tools/sync_plugin.py)')
+    entries = [e.get('name') for e in market.get('plugins', [])]
+    if plugin.get('name') not in entries:
+        errors.append(f'{rel(market_json)}: no plugin entry named {plugin.get("name")!r}')
 
 # ------------------------------------------------------------------------ report
 print(f'skills: {len(skills)}  ids: {len(ids)}  relative links: {nlinks}')

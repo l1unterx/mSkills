@@ -21,6 +21,41 @@ so every skill carries only what is specific to its own test.
 | Test one topic | `web/<section>/<test>/SKILL.md` |
 | Write it up | [Finding](templates/finding.md) · [Report](templates/report.md) · [Retest](templates/retest.md) |
 
+## Install in Claude Code
+
+This repository is a Claude Code plugin marketplace, `mskills`, holding one plugin,
+`web-pentest`. In Claude Code:
+
+```
+/plugin marketplace add l1unterx/mSkills
+/plugin install web-pentest@mskills
+```
+
+On Claude Code 2.1.275 or later one line does both:
+`/plugin install web-pentest --marketplace l1unterx/mSkills`. From a shell, use
+`claude plugin marketplace add l1unterx/mSkills` and then
+`claude plugin install web-pentest@mskills`.
+
+Every skill is namespaced by the plugin. Call a test directly, as in
+`/web-pentest:sql-injection`, or a section overview, as in `/web-pentest:injection`, or
+describe what you see and let Claude choose. To pick up a new release, run
+`/plugin marketplace update mskills`, then `/plugin update web-pentest@mskills`.
+
+What to know once it is installed:
+
+- **Rules of engagement.** Claude Code does not load a plugin's `CLAUDE.md`, so the plugin
+  adds a SessionStart hook that points Claude at [CLAUDE.md](CLAUDE.md) and the
+  [methodology](references/methodology.md) at the start of each session.
+- **Shared files travel with it.** The checklists, templates and references are installed
+  alongside the skills, so every link inside a skill still resolves.
+- **Skill listing size.** 151 skills add about 11k tokens of names and descriptions to
+  Claude's skill listing. Claude Code always lists every name, but past its listing budget
+  (1% of the context window by default) it drops the descriptions of the skills you use
+  least. To keep them all, raise `skillListingBudgetFraction` in your `settings.json`.
+- **Local checkout.** `/plugin marketplace add /path/to/mSkills` reads the plugin from that
+  folder, so edits apply at the next session or after `/reload-plugins`. It also loads your
+  git-ignored `.mcp.json` as the plugin's MCP server (see below).
+
 ## Sections
 
 | # | Section | Tests | # | Section | Tests |
@@ -42,6 +77,9 @@ references/wstg-4.2-mapping.md    dev WSTG <-> WSTG 4.2 ID mapping
 checklists/                       master WSTG checklist + engagement checklist
 templates/                        finding / report / retest formats
 tools/validate.py                 structure, link and ID validator (runs in CI)
+tools/sync_plugin.py              regenerates the skill list in plugin.json
+.claude-plugin/                   Claude Code plugin and marketplace manifests
+hooks/                            SessionStart hook pointing at the rules of engagement
 
 web/<NN-section>/SKILL.md                     section overview, test index, section-wide notes
 web/<NN-section>/<NN-test>/SKILL.md           one WSTG test
@@ -85,9 +123,9 @@ python3 tools/validate.py
 ```
 
 Checks frontmatter and slugs, required sections, that retired boilerplate has not crept
-back, relative link integrity, WSTG URL correctness, skill length, and that every WSTG ID
-in use appears in both the checklist and the 4.2 mapping. It runs on every push and pull
-request.
+back, relative link integrity, WSTG URL correctness, skill length, that every WSTG ID
+in use appears in both the checklist and the 4.2 mapping, and that the plugin manifest
+lists every skill folder. It runs on every push and pull request.
 
 ## Optional: Burp Suite integration
 

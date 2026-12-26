@@ -83,6 +83,9 @@ Then the test itself:
   and [retest](templates/retest.md) formats.
 - `references/wstg-4.2-mapping.md` — dev WSTG ↔ WSTG 4.2 ID mapping.
 - `tools/validate.py` — structure, link and ID validator; run it after editing any skill.
+- `.claude-plugin/` and `hooks/` — the Claude Code plugin packaging. After adding,
+  removing or renaming a skill folder, run `tools/sync_plugin.py` to update the skill list
+  in `plugin.json`.
 
 Do not copy section-wide or methodology guidance back into individual skills. If a point
 applies to more than one test, it belongs in the section overview or in the methodology

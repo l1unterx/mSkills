@@ -1,0 +1,17 @@
+{
+  "description": "Point Claude at the rules of engagement: a plugin's CLAUDE.md is not loaded as context.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh", "${CLAUDE_PLUGIN_ROOT}"]
+          }
+        ]
+      }
+    ]
+  }
+}
