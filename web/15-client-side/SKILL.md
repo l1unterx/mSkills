@@ -5,7 +5,7 @@ description: Client-side — overview and test index for authorized web applicat
 
 # Client-side Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/15-Client-side/
 
@@ -32,8 +32,50 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/15-Cl
 - [19 DNS Rebinding](19-dns-rebinding/SKILL.md) — WSTG-CLNT-19
 - [20 Server-Sent Events](20-server-sent-events/SKILL.md) — WSTG-CLNT-20
 
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
+- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
+- CORS, framing, WebSockets, service workers and browser storage.
+
+### Prerequisites
+
+- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
+- Understanding of the app's client-side routing and JS.
+
+### Reading responses
+
+- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
+- For CORS/framing, read the actual response headers the browser enforces on.
+
+### Verifying a finding
+
+- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
+- Keep PoCs benign and self-contained; do not target real users.
+
+### Common false positives
+
+- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
+- A permissive CORS header on a resource with no credentials/secrets may be harmless.
+
+### Mistakes to avoid
+
+- Testing XSS payloads against other users' stored content on production.
+- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
+
+### Tooling
+
+Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
+
+Always confirm automated results by hand.
+
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

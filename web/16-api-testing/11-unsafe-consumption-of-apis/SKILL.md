@@ -1,28 +1,25 @@
 ---
 name: unsafe-consumption-of-apis
-description: "Testing for Unsafe Consumption of APIs (WSTG-APIT-11): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test how the application trusts the APIs it calls: validation of third-party data, redirect handling, transport security, timeouts and resource limits, fail-open error handling, and what is sent outbound to third parties. Use when the back end integrates external services."
 ---
 
 # Unsafe Consumption of APIs
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify the third-party services that the API consumes, the data it exchanges with them, and who can influence what they return.
 - Assess whether the API validates data from third parties and handles their redirects and errors safely.
 - Assess whether the API encrypts its calls to third parties, verifies the server certificate, and applies timeouts and size limits.
 - Determine whether the API sends credentials or unneeded data to third parties.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-11 — https://wstg.owasp.org/latest/16-API_Testing/11-Unsafe_Consumption_of_APIs/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Many APIs are also clients of other APIs. They ask a payment provider whether a charge succeeded, send an address to an enrichment service, read a profile from an identity provider, or pass a file to a scanning service. In these calls, the API under test is the client, and the answer comes from a system that another organization controls.
 
@@ -36,29 +33,9 @@ The OWASP API Security Top 10 lists this risk as [API10:2023 Unsafe Consumption 
 - Does not limit the resources available to process third-party responses.
 - Does not set timeouts for interactions with third-party services.
 
-This test treats the API as a client. [Inbound Webhooks](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/) covers requests that a third party sends to the application. [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/) covers requests that you make the server send to a destination of your choice.
+This test treats the API as a client. [Inbound Webhooks](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/) covers requests that a third party sends to the application. [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/) covers requests that you make the server send to a destination of your choice.
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Use only accounts, services, and data that you own or that the test agreement covers. The third-party service belongs to another organization. Do not attack it, and stay within its terms of use, unless its owner has also authorized the test.
 
@@ -99,7 +76,7 @@ Check whether the API treats data from the provider as untrusted input:
 3. Look for the marker everywhere the value can appear: API responses, web pages, emails, exports, and reports.
 4. For each place, check whether the application encodes the special characters for that context.
 
-Where the read fails, or where the application does not encode the value, run the matching test with the provider's field as the entry point, for example [Stored Cross Site Scripting](https://wstg.owasp.org/latest/16-API_Testing/15-Client-side/01.2-Stored_Cross_Site_Scripting/), [SQL Injection](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/01-SQL_Injection/), [Server-side Template Injection](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/07-Server-side_Template_Injection/), or [CSV Injection](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/12-CSV_Injection/). Run these tests through a mock service or the provider's sandbox. Do not store their payloads at a live provider, where other customers of the provider can receive them.
+Where the read fails, or where the application does not encode the value, run the matching test with the provider's field as the entry point, for example [Stored Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.2-Stored_Cross_Site_Scripting/), [SQL Injection](https://wstg.owasp.org/latest/11-Injection/01-SQL_Injection/), [Server-side Template Injection](https://wstg.owasp.org/latest/11-Injection/07-Server-side_Template_Injection/), or [CSV Injection](https://wstg.owasp.org/latest/11-Injection/12-CSV_Injection/). Run these tests through a mock service or the provider's sandbox. Do not store their payloads at a live provider, where other customers of the provider can receive them.
 
 The value often reaches the vulnerable code later and from storage, so the marker may have no visible effect when the API receives it. Treat these findings as stored or second-order issues. Also check features that use the data after a delay, such as scheduled exports, notification emails, and administration pages.
 
@@ -118,11 +95,11 @@ Try the following variations:
 - Missing content: required fields left out, an empty object, or an empty body.
 - Unexpected values: negative amounts, unsupported currencies or countries, and very long strings.
 - Undocumented fields: extra fields such as `verified` or `role`. Check whether the API copies them into its own objects, as described in [API Mass Assignment](https://wstg.owasp.org/latest/16-API_Testing/07-Mass_Assignment/).
-- URLs: a field that holds a URL that the API later fetches, such as a link to an image or a document. Point it at a host that you control. If the API fetches it, continue with [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/).
+- URLs: a field that holds a URL that the API later fetches, such as a link to an image or a document. Point it at a host that you control. If the API fetches it, continue with [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/).
 
 Secure behavior rejects wrong types, missing required fields, and out-of-range values, ignores fields that it does not expect, and handles the failure without exposing details. Insecure behavior includes stored invalid data, unhandled exceptions, and unexpected fields that change stored objects.
 
-Then identify the fields that drive a decision, such as `status`, `amount`, `currency`, `verified`, or `score`. With a mock service, return a success status with a lower amount or a different order reference, and check whether the API accepts it. An API that marks an order as paid should confirm that the amount, the currency, and the order reference in the provider's answer match the order, and not only that the status reports success. See [Payment Functionality](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/10-Payment_Functionality/) for payment flows and [OpenID Connect Relying Party](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/13-OpenID_Connect_Relying_Party/) for identity providers.
+Then identify the fields that drive a decision, such as `status`, `amount`, `currency`, `verified`, or `score`. With a mock service, return a success status with a lower amount or a different order reference, and check whether the API accepts it. An API that marks an order as paid should confirm that the amount, the currency, and the order reference in the provider's answer match the order, and not only that the status reports success. See [Payment Functionality](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/) for payment flows and [OpenID Connect Relying Party](https://wstg.owasp.org/latest/08-Authentication/13-OpenID_Connect_Relying_Party/) for identity providers.
 
 ### Redirect Handling
 
@@ -139,7 +116,7 @@ Location: https://capture.example/collect
 2. If it does, record the method, the headers, and the body. Look for API keys, tokens, and personal data.
 3. Repeat with `301`, `302`, and `303`. Many clients change a `POST` to a `GET` and drop the body for these codes, but they may still forward headers.
 4. Redirect from an HTTPS URL to an `http://` URL on the second host, and check whether the client accepts the downgrade.
-5. Redirect to an internal address that the test agreement names, such as a health endpoint of the application itself. If the API returns content from that address, or behaves differently for reachable and unreachable addresses, a provider can steer the API toward internal services. Continue with [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/).
+5. Redirect to an internal address that the test agreement names, such as a health endpoint of the application itself. If the API returns content from that address, or behaves differently for reachable and unreachable addresses, a provider can steer the API toward internal services. Continue with [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/).
 
 A request such as the following at the second host shows that the API forwarded its credential and the data to a host that the provider chose:
 
@@ -156,7 +133,7 @@ Secure behavior does not follow the redirect, or follows it only to hosts on an 
 
 ### Transport Security
 
-1. Look for integration URLs that start with `http://` in the configuration, the source code, the documentation, and the observed traffic. Anyone on the network path can read and change data and credentials that the API sends this way. See [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/).
+1. Look for integration URLs that start with `http://` in the configuration, the source code, the documentation, and the observed traffic. Anyone on the network path can read and change data and credentials that the API sends this way. See [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/).
 2. Check whether the API validates the server certificate. Every call must fail when the mock service presents one of the following certificates:
     - A certificate from a CA that the application does not trust, such as a self-signed certificate. An intercepting proxy whose CA certificate is not in the trust store of the application gives the same test.
     - An expired certificate from a CA that the application trusts.
@@ -167,7 +144,7 @@ Secure behavior does not follow the redirect, or follows it only to hosts on an 
     - `rejectUnauthorized: false` or `NODE_TLS_REJECT_UNAUTHORIZED=0` in Node.js.
     - `CURLOPT_SSL_VERIFYPEER` set to `0` or `false`, or `CURLOPT_SSL_VERIFYHOST` set to `0`, in PHP and other libcurl clients.
 
-Secure behavior ends the connection on every certificate error and treats the provider as unavailable. A call that succeeds shows which check is missing, and it lets anyone on the network path read and change the exchange. [Weak Transport Layer Security](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/) covers the configuration of the application's own endpoints.
+Secure behavior ends the connection on every certificate error and treats the provider as unavailable. A call that succeeds shows which check is missing, and it lets anyone on the network path read and change the exchange. [Weak Transport Layer Security](https://wstg.owasp.org/latest/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/) covers the configuration of the application's own endpoints.
 
 ### Timeouts and Resource Limits
 
@@ -186,7 +163,7 @@ Secure behavior stops waiting after a short, fixed time, rejects oversized respo
 2. Compare what the API returns to its own client in each case. Look for the distinctive body, the provider's URL, API keys, internal hostnames, and stack traces. A key that the API passes in a query string can appear in error messages that include the full URL.
 3. Some providers take part in a security decision, such as CAPTCHA verification, fraud scoring, identity or sanctions checks, malware scanning, or license checks. For these, check what the API does when the provider fails, times out, or returns an unexpected answer.
 
-Secure behavior returns a generic error, and denies the action when it cannot complete a security check. An API that treats a failed check as a pass fails open. [Improper Error Handling](https://wstg.owasp.org/latest/16-API_Testing/12-Error_Handling/01-Improper_Error_Handling/) describes both checks in general terms.
+Secure behavior returns a generic error, and denies the action when it cannot complete a security check. An API that treats a failed check as a pass fails open. [Improper Error Handling](https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/) describes both checks in general terms.
 
 ### Data Sent to Third Parties
 
@@ -198,7 +175,7 @@ With the mock service or the proxy in place, review the requests that the API se
 
 Secure behavior sends each provider only the data and the credentials that it needs.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ZAP](https://www.zaproxy.org/) or [Burp Suite](https://portswigger.net/burp), as an intercepting proxy for outbound calls in a test environment
 - [mitmproxy](https://mitmproxy.org/), which can run as a reverse proxy in front of a provider and rewrite its responses
@@ -207,31 +184,7 @@ Secure behavior sends each provider only the data and the credentials that it ne
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Treat every response from another API as untrusted input. Validate the fields that the application uses, ignore the rest, and encode or parameterize the values where the application uses them, as for user input.
 - Use HTTPS for every integration, and keep certificate and hostname validation enabled.
@@ -244,15 +197,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 The OWASP Application Security Verification Standard (ASVS) 5.0 covers several of these controls in requirements 12.3.1 and 12.3.2 (encrypted outbound connections and certificate validation), 13.2.4 and 13.2.6 (allow lists, timeouts, and retries for outbound connections), and 15.3.2 (redirects). For more detail, see the OWASP [Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html), [Transport Layer Security](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html), and [Unvalidated Redirects and Forwards](https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html) cheat sheets.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Unsafe Consumption of APIs in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-11; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/11-Unsafe_Consumption_of_APIs/
 - [OWASP API Security Top 10 2023: API10:2023 Unsafe Consumption of APIs](https://owasp.org/API-Security/editions/2023/en/0xaa-unsafe-consumption-of-apis/)
@@ -269,9 +220,9 @@ The OWASP Application Security Verification Standard (ASVS) 5.0 covers several o
 
 - [Inbound Webhooks](https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/)
 - [API Rate Limiting and Resource Consumption](https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/)
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/)
-- [Server-side URL Redirect](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/24-Server-side_URL_Redirect/)
-- [Injection Testing](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/README/)
-- [Improper Error Handling](https://wstg.owasp.org/latest/16-API_Testing/12-Error_Handling/01-Improper_Error_Handling/)
-- [Weak Transport Layer Security](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/)
-- [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
+- [Server-side URL Redirect](https://wstg.owasp.org/latest/11-Injection/24-Server-side_URL_Redirect/)
+- [Injection Testing](https://wstg.owasp.org/latest/11-Injection/README/)
+- [Improper Error Handling](https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/)
+- [Weak Transport Layer Security](https://wstg.owasp.org/latest/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/)
+- [Sensitive Information Sent via Unencrypted Channels](https://wstg.owasp.org/latest/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/)

@@ -1,26 +1,23 @@
 ---
 name: enumerate-infrastructure-and-application-admin-interfaces
-description: "Testing for Enumerate Infrastructure and Application Admin Interfaces (WSTG-CONF-04; WSTG 4.2 WSTG-CONF-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Discover management surfaces: cloud provider consoles, Kubernetes and container dashboards, Spring Boot Actuator and similar application-management endpoints, API management portals and CI/CD interfaces. Use when looking for admin panels reachable from the internet."
 ---
 
 # Enumerate Infrastructure and Application Admin Interfaces
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify hidden administrator interfaces and functionality, including cloud, container-orchestration, API-management, and CI/CD management consoles.
 - Check any discovered interface for default, weak, or reused credentials, and for exposure to networks/users beyond those intended.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-04 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/
 - **WSTG 4.2:** WSTG-CONF-05 — Enumerate Infrastructure and Application Admin Interfaces
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Administrator interfaces may be present in the application or on the application server to allow certain users to perform privileged activities on the site. Tests should be undertaken to reveal if and how this privileged functionality can be accessed by an unauthorized or standard user.
 
@@ -33,32 +30,11 @@ An application may require an administrator interface to enable a privileged use
 
 In many instances, such interfaces do not have sufficient controls to protect them from unauthorized access. Testing is aimed at discovering these administrator interfaces and accessing functionality intended for the privileged users.
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing
 
-The following section describes vectors that may be used to test for the presence of administrative interfaces. These techniques may also be used to test for related issues including privilege escalation, and are described elsewhere in this guide (for example, [bypassing authorization schema](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Authorization/02-Bypassing_Authorization_Schema/) and [Insecure Direct Object References](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Authorization/04-Insecure_Direct_Object_References/)) in greater detail.
+The following section describes vectors that may be used to test for the presence of administrative interfaces. These techniques may also be used to test for related issues including privilege escalation, and are described elsewhere in this guide (for example, [bypassing authorization schema](https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/) and [Insecure Direct Object References](https://wstg.owasp.org/latest/09-Authorization/04-Insecure_Direct_Object_References/)) in greater detail.
 
 - Directory and file enumeration: An administrative interface may be present but not visibly available to the tester. The path of the administrative interface may be guessed by simple requests such as /admin or /administrator. In some scenarios, these paths can be revealed within seconds using advanced Google search techniques - [Google dorks](https://www.exploit-db.com/google-hacking-database). There are many tools available to perform brute forcing of server contents, see the tools section below for more information. A tester may have to also identify the filename of the administration page. Forcibly browsing to the identified page may provide access to the interface.
 - Comments and links in source code: Many sites use common code that is loaded for all site users. By examining all source sent to the client, links to administrator functionality may be discovered and should be investigated.
@@ -195,7 +171,7 @@ For any admin-type interface found via the above (classic or modern), perform th
 - Confirm TLS is enforced and that the interface isn't accepting plaintext HTTP for credential submission.
 - Where the interface exposes a setup/first-run wizard, confirm it cannot be re-triggered or reached post-deployment to claim an admin account.
 
-## 8. Automated Testing
+## Automated Testing
 
 Several tools can assist in identifying hidden administrator interfaces and functionality, including:
 
@@ -208,43 +184,21 @@ Several tools can assist in identifying hidden administrator interfaces and func
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Do not expose administrative interfaces to the internet. Bind them to an internal interface, a VPN, or an allowlisted source range.
+- Require authentication and MFA on every management surface, including cloud consoles, orchestration dashboards and CI/CD.
+- Disable framework management endpoints (Spring Boot Actuator and equivalents) in production, or restrict and authenticate them individually.
+- Change default administrative paths where it is cheap, but treat obscurity as noise reduction, never as a control.
+- Log and alert on administrative authentication, successful and failed.
 
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Enumerate Infrastructure and Application Admin Interfaces in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-04 / WSTG 4.2 WSTG-CONF-05; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/
 - [Cirt: Default Password list](https://cirt.net/passwords)

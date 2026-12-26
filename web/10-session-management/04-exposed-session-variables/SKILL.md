@@ -1,27 +1,24 @@
 ---
 name: exposed-session-variables
-description: "Testing for Exposed Session Variables (WSTG-SESS-04; WSTG 4.2 WSTG-SESS-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Find session tokens where they should not be: in URLs and query strings, referrer headers, proxy and cache storage, GET rather than POST bodies, and over cleartext transport. Use when assessing how a token could leak without any application flaw."
 ---
 
 # Exposed Session Variables
 
-> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[10 Session Management](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Ensure that proper encryption is implemented.
 - Review the caching configuration.
 - Assess the channel and methods' security.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-SESS-04 — https://wstg.owasp.org/latest/10-Session_Management/04-Exposed_Session_Variables/
 - **WSTG 4.2:** WSTG-SESS-04 — Testing for Exposed Session Variables
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 The Session Tokens (Cookie, SessionID, Hidden Field), if exposed, will usually enable an attacker to impersonate a victim and access the application illegitimately. It is important that they are protected from eavesdropping at all times, particularly whilst in transit between the client browser and the application servers.
 
@@ -35,27 +32,7 @@ Using a personal proxy, it is possible to ascertain the following about each req
 
 Each time Session ID data is passed between the client and the server, the protocol, cache, and privacy directives and body should be examined. Transport security here refers to Session IDs passed in GET or POST requests, message bodies, or other means over valid HTTP requests.
 
-## 4. Attack Surface
-
-- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
-- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
-- Any token in URLs, storage, or custom headers.
-
-## 5. Prerequisites
-
-- One or two test accounts and a proxy to observe cookies/tokens across the flow.
-- Ability to capture requests before, during and after authentication.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Encryption & Reuse of Session Tokens Vulnerabilities
 
@@ -112,47 +89,20 @@ All interaction between the Client and Application should be tested at least aga
 - Are GET requests incorporating the Session ID used?
 - If POST is used, can it be interchanged with GET?
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies). Always confirm automated results manually.
+- Keep session tokens in cookies, never in URLs, where they leak through history, logs, referrers and shared links.
+- Set `Secure` and enforce HTTPS everywhere so tokens are not sent in cleartext.
+- Send `Cache-Control: no-store` on authenticated responses so proxies and the browser do not retain them.
+- Use POST with a body rather than GET for sensitive parameters, and set a restrictive `Referrer-Policy`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
-- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
-
-## 11. Vulnerability Verification
-
-- Reuse a captured token after logout/timeout to prove it is still valid.
-- For fixation, set a pre-auth session and show it survives authentication.
-
-## 12. False Positives
-
-- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
-- Cookies on non-auth responses may be irrelevant to the session.
-
-## 13. Common Mistakes
-
-- Testing timeout without accounting for sliding renewal on activity.
-- Reporting a missing flag on a non-sensitive cookie as session-critical.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Exposed Session Variables in `<endpoint / parameter>`
 - **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-SESS-04 / WSTG 4.2 WSTG-SESS-04; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/10-Session_Management/04-Exposed_Session_Variables/
 ### Whitepapers

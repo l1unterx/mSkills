@@ -1,0 +1,41 @@
+# NOTICE
+
+## Attribution
+
+This project is a web application penetration-testing skill library derived from the
+**OWASP Web Security Testing Guide (WSTG)**.
+
+- Upstream project: OWASP Web Security Testing Guide — https://owasp.org/www-project-web-security-testing-guide/
+- Source material: https://github.com/OWASP/wstg and https://wstg.owasp.org/
+- Upstream licence: Creative Commons Attribution-ShareAlike 4.0 International
+  (CC BY-SA 4.0) — https://creativecommons.org/licenses/by-sa/4.0/
+
+Substantial portions of the prose in `web/**/SKILL.md` are adapted from, or reproduce,
+WSTG content. Each skill cites the specific WSTG page it derives from in its
+`## References` section, and each section overview links to the corresponding WSTG
+section.
+
+## Licence of this work
+
+Because this work adapts CC BY-SA 4.0 material, it is distributed under the **same
+licence**: Creative Commons Attribution-ShareAlike 4.0 International. See [LICENSE](LICENSE).
+
+If you redistribute this work or a derivative of it, you must:
+
+- give appropriate credit to OWASP and to this project,
+- indicate whether changes were made, and
+- license your derivative under CC BY-SA 4.0 as well.
+
+## Changes made relative to upstream WSTG
+
+- Reorganised into one directory per test, each with a `SKILL.md` in a standard format.
+- Restructured and condensed: guidance that applies to a whole WSTG section lives once in
+  that section's overview and in `references/methodology.md`, rather than in every test.
+- Added rules of engagement, checklists, report templates, a validator, and
+  cross-references between the current (dev) WSTG taxonomy and WSTG 4.2.
+- Added remediation guidance and per-skill descriptions not present upstream.
+
+## Third-party references
+
+Links to PortSwigger Research, RFCs, vendor documentation and academic papers are
+citations only; those works remain under their own terms and are not redistributed here.

@@ -1,27 +1,24 @@
 ---
 name: http-strict-transport-security
-description: "Testing for HTTP Strict Transport Security (WSTG-CONF-06; WSTG 4.2 WSTG-CONF-07): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Check the Strict-Transport-Security header for presence, an adequate max-age, includeSubDomains and preload eligibility, and whether it is served on the right responses. Use when assessing whether HTTPS can be stripped on a first or subsequent visit."
 ---
 
 # HTTP Strict Transport Security
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review the HSTS header, its directives, and their values for consistency with current best practice.
 - Confirm the site is protected against the first-request trust gap, either via preload or an otherwise hardened HTTP-to-HTTPS path.
 - Confirm HSTS is applied consistently across the domain and relevant subdomains, and does not mask mixed-content issues.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-06 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/06-HTTP_Strict_Transport_Security/
 - **WSTG 4.2:** WSTG-CONF-07 — Test HTTP Strict Transport Security
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 The HTTP Strict Transport Security (HSTS) feature enables a web server to inform the user's browser, via a special response header, that it should never establish an unencrypted HTTP connection to the specified domain servers. Instead, it should automatically establish all connection requests to access the site through HTTPS. This also prevents users from overriding certificate errors.
 
@@ -31,28 +28,7 @@ Its absence, or a weak configuration, can lead to security issues such as:
 - Attackers carrying out manipulator-in-the-middle (MITM) attacks by taking advantage of users who accept untrusted certificates, or by downgrading/stripping a redirect to HTTPS (SSL stripping).
 - Users who mistakenly enter an address in the browser using HTTP instead of HTTPS, or users who click on a link in a web application that incorrectly uses the HTTP protocol.
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 - Confirm the presence of the HSTS header on the HTTPS response by examining the server's response through an intercepting proxy.
 - Use curl as follows:
@@ -96,7 +72,7 @@ Submission to the HSTS preload list ([hstspreload.org](https://hstspreload.org/)
 
 Because preload-list changes ship inside browser releases and are difficult/slow to reverse (removal can take months to propagate to users on older cached browser builds), submission should be treated as a one-way, organization-level decision - confirm this is authorized before submitting, and do not submit a target's domain during an assessment.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [hstspreload.org](https://hstspreload.org/) - preload list status lookup and submission
 - [SSL Labs Server Test](https://www.ssllabs.com/ssltest/) - reports HSTS configuration alongside TLS configuration
@@ -104,31 +80,7 @@ Because preload-list changes ship inside browser releases and are difficult/slow
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
+## Remediation
 
 - Send `Strict-Transport-Security` on every HTTPS response, with `max-age` of at least one year.
 - Redirect all HTTP traffic to HTTPS, and ensure the redirect target itself returns the HSTS header.
@@ -136,15 +88,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Consider `preload` and submission to the HSTS preload list for domains that need protection from the very first connection, after confirming the prerequisites above and getting organizational sign-off given the difficulty of reversing it.
 - Do not rely on mixed-content upgrading behavior in place of fixing hardcoded `http://` links in markup.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** HTTP Strict Transport Security in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-06 / WSTG 4.2 WSTG-CONF-07; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/06-HTTP_Strict_Transport_Security/
 - [OWASP HTTP Strict Transport Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html)

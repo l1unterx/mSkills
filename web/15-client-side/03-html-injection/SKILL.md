@@ -1,28 +1,25 @@
 ---
 name: html-injection
-description: "Testing for HTML Injection (WSTG-CLNT-03; WSTG 4.2 WSTG-CLNT-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test markup injection that does not need script execution: layout and content spoofing, dangling markup to exfiltrate tokens, base-tag injection, and same-origin HTML injection that defeats Origin-based CSRF defenses. Use when markup is reflected but script appears to be blocked."
 ---
 
 # HTML Injection
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify HTML injection points and assess the severity of the injected content.
 - Assess what injected markup can do when script execution is blocked, for example by a Content Security Policy.
 - Determine whether same-origin HTML Injection can undermine CSRF defenses that rely exclusively on HTTP Origin validation.
 - Assess whether XSS can initiate authenticated state-changing requests without additional interaction after script execution.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-03 — https://wstg.owasp.org/latest/15-Client-side/03-HTML_Injection/
 - **WSTG 4.2:** WSTG-CLNT-03 — Testing for HTML Injection
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 HTML injection is a type of injection vulnerability that occurs when a user is able to control an input point and is able to inject arbitrary HTML code into a vulnerable web page. This vulnerability can have many consequences, like disclosure of a user's session cookies that could be used to impersonate the victim, or, more generally, it can allow the attacker to modify the page content seen by the victims.
 
@@ -54,27 +51,7 @@ https://vulnerable.site/page.html?user=<img%20src='aaa'%20onerror=alert(1)>
 
 This input will add an image tag to the page that will execute arbitrary JavaScript code inserted by the malicious user in the HTML context.
 
-## 4. Attack Surface
-
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
-
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Consider the following HTML code and script:
 
@@ -100,7 +77,7 @@ It is possible to inject HTML code.
 
 ### Injection Without Script Execution
 
-An injection point is still worth reporting when scripts can't run, for example because the application filters event handlers or a [Content Security Policy](https://wstg.owasp.org/latest/15-Client-side/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/) blocks inline script. Plain markup can still leak data or redirect the user.
+An injection point is still worth reporting when scripts can't run, for example because the application filters event handlers or a [Content Security Policy](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/) blocks inline script. Plain markup can still leak data or redirect the user.
 
 #### Dangling Markup
 
@@ -256,47 +233,17 @@ The laboratory demonstrated authenticated profile changes through both HTML Inje
 
 Although `Origin` validation may appear sufficient against conventional cross-origin CSRF attacks, an HTML Injection vulnerability within the trusted origin can allow attacker-controlled forms to pass that check and, depending on sensitive account functionality, potentially lead to HTMLi2ATO. XSS can also automate such operations after JavaScript execution. Origin validation alone cannot establish whether same-origin content or requests are trustworthy.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
+## Remediation
 
 Encode user input for the HTML context it is written into, so that it can't open new tags or attributes. Set `base-uri 'none'` or `'self'` and a restrictive `form-action` in the Content Security Policy, and keep sensitive values such as CSRF tokens out of pages that also reflect user input where possible.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** HTML Injection in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-03 / WSTG 4.2 WSTG-CLNT-03; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/03-HTML_Injection/
 - [PortSwigger: Dangling markup injection](https://portswigger.net/web-security/cross-site-scripting/dangling-markup)
@@ -313,6 +260,6 @@ Encode user input for the HTML context it is written into, so that it can't open
 
 - [CSS Injection](https://wstg.owasp.org/latest/15-Client-side/05-CSS_Injection/): exfiltrating data with styles when scripts are blocked.
 - [DOM Clobbering](https://wstg.owasp.org/latest/15-Client-side/15-DOM_Clobbering/): using injected `id` and `name` attributes to change how existing scripts behave.
-- [Cross Site Request Forgery](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/05-Cross_Site_Request_Forgery/)
+- [Cross Site Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/)
 - [Reflected Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.1-Reflected_Cross_Site_Scripting/)
 - [Stored Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.2-Stored_Cross_Site_Scripting/)

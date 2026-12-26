@@ -5,9 +5,64 @@ description: API Testing — overview and test index for authorized web applicat
 
 # API Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/16-API_Testing/
+
+## Tests in this section
+
+- [01 API Reconnaissance](01-reconnaissance/SKILL.md) — WSTG-APIT-01
+- [02 API Broken Object Level Authorization](02-broken-object-level-authorization/SKILL.md) — WSTG-APIT-02
+- [03 Excessive Data Exposure](03-excessive-data-exposure/SKILL.md) — WSTG-APIT-03
+- [04 API Broken Function Level Authorization](04-broken-function-level-authorization/SKILL.md) — WSTG-APIT-04
+- [05 Testing API Authentication Mechanisms](05-authentication-mechanisms/SKILL.md) — WSTG-APIT-05
+- [06 API Rate Limiting and Resource Consumption](06-rate-limiting-and-resource-consumption/SKILL.md) — WSTG-APIT-06
+- [07 API Mass Assignment](07-api-mass-assignment/SKILL.md) — WSTG-APIT-07
+- [08 GraphQL](08-graphql/SKILL.md) — WSTG-APIT-08
+- [09 Inbound Webhooks](09-inbound-webhooks/SKILL.md) — WSTG-APIT-09
+- [10 gRPC](10-grpc/SKILL.md) — WSTG-APIT-10
+- [11 Unsafe Consumption of APIs](11-unsafe-consumption-of-apis/SKILL.md) — WSTG-APIT-11
+
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
+- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
+- Versioned/undocumented endpoints and verbose data in responses.
+
+### Prerequisites
+
+- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
+- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
+
+### Reading responses
+
+- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
+- Compare authorized vs unauthorized calls object by object and function by function.
+
+### Verifying a finding
+
+- Replay a call with another user's/role's token and show the object or action it should not reach.
+- For mass assignment, show a privileged field accepted from the client.
+
+### Common false positives
+
+- Data the token is entitled to is not excessive exposure.
+- A 200 with filtered/empty data is not broken authorization.
+
+### Mistakes to avoid
+
+- Enumerating object IDs destructively or at high volume against production.
+- Ignoring GraphQL introspection/aliasing and testing only REST.
+
+### Tooling
+
+Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
+
+Always confirm automated results by hand.
 
 ## Web API Introduction
 
@@ -73,7 +128,7 @@ The fragment indicates a specific part of the resource, such as a section within
 
 ### HTTP Methods
 
-REST APIs use standard HTTP methods to perform operations on resources following the [HTTP Methods](https://wstg.owasp.org/latest/16-API_Testing/06-Configuration_and_Deployment_Management/05-HTTP_Methods/) defined in [RFC 9110](https://datatracker.ietf.org/doc/html/rfc9110), [RFC 5789](https://datatracker.ietf.org/doc/html/rfc5789), and [RFC 10008](https://datatracker.ietf.org/doc/html/rfc10008). These methods map to CRUD, the four basic functions of persistent storage in computer science. CRUD stands for Create, Read, Update, and Delete, which are the four operations that can be performed on data.
+REST APIs use standard HTTP methods to perform operations on resources following the [HTTP Methods](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-HTTP_Methods/) defined in [RFC 9110](https://datatracker.ietf.org/doc/html/rfc9110), [RFC 5789](https://datatracker.ietf.org/doc/html/rfc5789), and [RFC 10008](https://datatracker.ietf.org/doc/html/rfc10008). These methods map to CRUD, the four basic functions of persistent storage in computer science. CRUD stands for Create, Read, Update, and Delete, which are the four operations that can be performed on data.
 
 The HTTP Request Methods used in REST are generally:
 
@@ -127,9 +182,9 @@ The tests in this chapter, together with related tests elsewhere in this guide, 
 | API3 Broken Object Property Level Authorization | [Excessive Data Exposure](https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/), [Mass Assignment](https://wstg.owasp.org/latest/16-API_Testing/07-Mass_Assignment/) |
 | API4 Unrestricted Resource Consumption | [Rate Limiting and Resource Consumption](https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/) |
 | API5 Broken Function Level Authorization | [Broken Function Level Authorization](https://wstg.owasp.org/latest/16-API_Testing/04-Broken_Function_Level_Authorization/) |
-| API6 Unrestricted Access to Sensitive Business Flows | [Business Logic Testing](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/README/) |
-| API7 Server-Side Request Forgery | [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/) |
-| API8 Security Misconfiguration | [Configuration and Deployment Management Testing](https://wstg.owasp.org/latest/16-API_Testing/06-Configuration_and_Deployment_Management/README/) |
+| API6 Unrestricted Access to Sensitive Business Flows | [Business Logic Testing](https://wstg.owasp.org/latest/14-Business_Logic/README/) |
+| API7 Server-Side Request Forgery | [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/) |
+| API8 Security Misconfiguration | [Configuration and Deployment Management Testing](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/README/) |
 | API9 Improper Inventory Management | [API Reconnaissance](https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/) |
 | API10 Unsafe Consumption of APIs | [Unsafe Consumption of APIs](https://wstg.owasp.org/latest/16-API_Testing/11-Unsafe_Consumption_of_APIs/) |
 
@@ -149,22 +204,9 @@ The tests in this chapter, together with related tests elsewhere in this guide, 
 3. [OWASP API Security Project](https://owasp.org/www-project-api-security/)
 4. [OWASP API Security Tools](https://owasp.org/www-community/api_security_tools)
 
-## Tests in this section
-
-- [01 API Reconnaissance](01-reconnaissance/SKILL.md) — WSTG-APIT-01
-- [02 API Broken Object Level Authorization](02-broken-object-level-authorization/SKILL.md) — WSTG-APIT-02
-- [03 Excessive Data Exposure](03-excessive-data-exposure/SKILL.md) — WSTG-APIT-03
-- [04 API Broken Function Level Authorization](04-broken-function-level-authorization/SKILL.md) — WSTG-APIT-04
-- [05 Testing API Authentication Mechanisms](05-authentication-mechanisms/SKILL.md) — WSTG-APIT-05
-- [06 API Rate Limiting and Resource Consumption](06-rate-limiting-and-resource-consumption/SKILL.md) — WSTG-APIT-06
-- [07 API Mass Assignment](07-api-mass-assignment/SKILL.md) — WSTG-APIT-07
-- [08 GraphQL](08-graphql/SKILL.md) — WSTG-APIT-08
-- [09 Inbound Webhooks](09-inbound-webhooks/SKILL.md) — WSTG-APIT-09
-- [10 gRPC](10-grpc/SKILL.md) — WSTG-APIT-10
-- [11 Unsafe Consumption of APIs](11-unsafe-consumption-of-apis/SKILL.md) — WSTG-APIT-11
-
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

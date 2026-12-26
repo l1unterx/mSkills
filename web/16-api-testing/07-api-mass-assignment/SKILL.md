@@ -1,54 +1,31 @@
 ---
 name: api-mass-assignment
-description: "Testing for API Mass Assignment (WSTG-APIT-07): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test API auto-binding: compare GET responses with documented write fields, compare PUT and PATCH behavior, test privileged properties on object creation, and probe nested object property injection. Use on any create or update endpoint that accepts a JSON object."
 ---
 
 # API Mass Assignment
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify API endpoints that accept structured input (JSON, XML, form-encoded) for object creation or modification.
 - Determine which object properties can be set through client-supplied data by comparing API responses across methods.
 - Confirm whether privileged or internal-only properties are accepted through REST-specific vectors (PUT vs PATCH, nested JSON, content-type switching).
 - Test GraphQL mutations for field-level authorization bypass.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-07 — https://wstg.owasp.org/latest/16-API_Testing/07-Mass_Assignment/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Mass assignment (also called auto-binding) occurs when an API binds client-supplied data directly to internal objects without filtering which properties a caller may set. An attacker adds unexpected fields (such as `role`, `isAdmin`, or `balance`) to a request, and the server-side framework writes them to the data model.
 
-For general mass assignment testing methodology, including framework-specific patterns (Spring, Laravel, ASP.NET), black-box detection techniques, and sensitive attribute wordlists, see [Mass Assignment (WSTG-INJT-16)](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/16-Mass_Assignment/). This article covers mass assignment testing specific to API contexts: REST method behavior differences, JSON body manipulation, nested object injection, content-type switching, and GraphQL mutation mass assignment. It also complements the brief mass assignment check in [Excessive Data Exposure](https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/). It corresponds to OWASP API Security Top 10 [API3:2023 Broken Object Property Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/).
+For general mass assignment testing methodology, including framework-specific patterns (Spring, Laravel, ASP.NET), black-box detection techniques, and sensitive attribute wordlists, see [Mass Assignment (WSTG-INJT-16)](https://wstg.owasp.org/latest/11-Injection/16-Mass_Assignment/). This article covers mass assignment testing specific to API contexts: REST method behavior differences, JSON body manipulation, nested object injection, content-type switching, and GraphQL mutation mass assignment. It also complements the brief mass assignment check in [Excessive Data Exposure](https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/). It corresponds to OWASP API Security Top 10 [API3:2023 Broken Object Property Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/).
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Identify Writable Properties by Comparing GET Responses with Write Endpoint Documentation
 
@@ -150,11 +127,11 @@ curl -s -H "Authorization: Bearer <TOKEN>" \
 
 ### Test Mass Assignment During Object Creation
 
-For testing mass assignment during object creation (registration, resource provisioning), including the `isAdmin` pattern, see [WSTG-INJT-16](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/16-Mass_Assignment/). When testing API endpoints, use JSON bodies and include fields discovered in the [identification step](#identify-writable-properties-by-comparing-get-responses-with-write-endpoint-documentation).
+For testing mass assignment during object creation (registration, resource provisioning), including the `isAdmin` pattern, see [WSTG-INJT-16](https://wstg.owasp.org/latest/11-Injection/16-Mass_Assignment/). When testing API endpoints, use JSON bodies and include fields discovered in the [identification step](#identify-writable-properties-by-comparing-get-responses-with-write-endpoint-documentation).
 
 ### Test Nested Object Property Injection
 
-APIs that accept JSON bodies make nested object injection straightforward. While form-encoded bracket syntax (such as `user[profile][permissions]`) can also target nested properties (see [WSTG-INJT-16](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/16-Mass_Assignment/)), JSON bodies allow arbitrarily deep nesting without relying on framework-specific parameter binding conventions:
+APIs that accept JSON bodies make nested object injection straightforward. While form-encoded bracket syntax (such as `user[profile][permissions]`) can also target nested properties (see [WSTG-INJT-16](https://wstg.owasp.org/latest/11-Injection/16-Mass_Assignment/)), JSON bodies allow arbitrarily deep nesting without relying on framework-specific parameter binding conventions:
 
 ```bash
 curl -s -X PATCH -H "Content-Type: application/json" \
@@ -208,7 +185,7 @@ curl -s -X PATCH -H "Content-Type: application/json" \
   https://api.example.com/v1/users/me
 ```
 
-If the API back end uses a NoSQL database such as MongoDB, operators like `$push` passed in a JSON body may be interpreted as database commands. This is NoSQL operator injection, not mass assignment. See [NoSQL Injection](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/02-NoSQL_Injection/) for those tests.
+If the API back end uses a NoSQL database such as MongoDB, operators like `$push` passed in a JSON body may be interpreted as database commands. This is NoSQL operator injection, not mass assignment. See [NoSQL Injection](https://wstg.owasp.org/latest/11-Injection/02-NoSQL_Injection/) for those tests.
 
 ### Test Content-Type Manipulation
 
@@ -287,7 +264,7 @@ curl -s -X POST -H "Content-Type: application/json" \
 
 Insecure behavior: the mutation accepts and persists the injected fields.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ZAP](https://www.zaproxy.org/) and [Burp Suite](https://portswigger.net/burp) - Intercept write requests and resend them with added or changed properties.
 - [Param Miner](https://github.com/PortSwigger/param-miner) - Burp extension that guesses hidden parameters, which can reveal properties that the documentation and responses do not show.
@@ -295,31 +272,7 @@ Insecure behavior: the mutation accepts and persists the injected fields.
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Use an explicit allowlist of properties that each endpoint accepts. Deny anything not on the list.
 - Separate the data transfer object (DTO) from the internal model so that client-supplied data never binds directly to privileged fields.
@@ -327,17 +280,15 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - For GraphQL, define strict input types that exclude sensitive fields rather than mirroring the output type.
 - Validate nested object and array properties with the same rigor as top-level fields.
 - Write integration tests that verify rejected properties remain unchanged after an update request.
-- For general mass assignment prevention patterns, see [WSTG-INJT-16](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/16-Mass_Assignment/) and the [OWASP Mass Assignment Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html).
+- For general mass assignment prevention patterns, see [WSTG-INJT-16](https://wstg.owasp.org/latest/11-Injection/16-Mass_Assignment/) and the [OWASP Mass Assignment Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** API Mass Assignment in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-07; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/07-Mass_Assignment/
 - [OWASP API Security Top 10 - API3:2023 Broken Object Property Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/)
@@ -347,6 +298,6 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 **Related test cases:**
 
-- [Mass Assignment (WSTG-INJT-16)](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/16-Mass_Assignment/)
+- [Mass Assignment (WSTG-INJT-16)](https://wstg.owasp.org/latest/11-Injection/16-Mass_Assignment/)
 - [Excessive Data Exposure](https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/)
-- [NoSQL Injection](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/02-NoSQL_Injection/)
+- [NoSQL Injection](https://wstg.owasp.org/latest/11-Injection/02-NoSQL_Injection/)

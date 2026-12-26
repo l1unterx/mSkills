@@ -1,25 +1,22 @@
 ---
 name: concurrent-sessions
-description: "Testing for Concurrent Sessions (WSTG-SESS-11): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test whether the same account can hold multiple simultaneous sessions, whether a new login invalidates older ones, and whether the user can see and revoke active sessions. Use when assessing account sharing and stolen-credential persistence."
 ---
 
 # Concurrent Sessions
 
-> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[10 Session Management](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Evaluate the application's session management by assessing the handling of multiple active sessions for a single user account.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-SESS-11 — https://wstg.owasp.org/latest/10-Session_Management/11-Concurrent_Sessions/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Concurrent sessions are a common aspect of web applications that enable multiple simultaneous user interactions. This test case aims to evaluate the application's ability to handle multiple active sessions for a single user. This functionality is essential for effectively managing concurrent user sessions, particularly in sensitive areas such as admin panels containing Personally Identifiable Information (PII), personal user accounts, or APIs reliant on third-party services to enrich user-provided data. The primary objective is to ensure that concurrent sessions align with the application's security requirements.
 
@@ -32,27 +29,7 @@ To recognize that concurrent sessions are essential, you should consider the fol
 - Handling sensitive data like Personally Identifiable Information (PII), indicating the necessity for secure interactions.
 - Distinguishing between a management panel and a standard user dashboard for normal user access.
 
-## 4. Attack Surface
-
-- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
-- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
-- Any token in URLs, storage, or custom headers.
-
-## 5. Prerequisites
-
-- One or two test accounts and a proxy to observe cookies/tokens across the flow.
-- Ability to capture requests before, during and after authentication.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 1. Generate a valid session:
    - Submit valid credentials (username and password) to create a session.
@@ -90,35 +67,7 @@ Also, there are additional test cases that extend the scope of the testing metho
 - Test multiple sessions from different IPs.
 - Test multiple sessions from locations that are unlikely or impossible to be visited by the same user in a short period of time (e.g., one session created in a specific country, followed by another session generated five minutes later from a different country).
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies). Always confirm automated results manually.
-
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
-- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
-
-## 11. Vulnerability Verification
-
-- Reuse a captured token after logout/timeout to prove it is still valid.
-- For fixation, set a pre-auth session and show it survives authentication.
-
-## 12. False Positives
-
-- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
-- Cookies on non-auth responses may be irrelevant to the session.
-
-## 13. Common Mistakes
-
-- Testing timeout without accounting for sliding renewal on activity.
-- Reporting a missing flag on a non-sensitive cookie as session-critical.
-
-## 14. Remediation
+## Remediation
 
 The application should monitor and limit the number of active sessions per user account. If the maximum allowed sessions are surpassed, the system must invalidate previous sessions to maintain security. Implementing additional solutions can further mitigate this vulnerability:
 
@@ -127,14 +76,12 @@ The application should monitor and limit the number of active sessions per user 
    3. IP address tracking: track the IP addresses of users who log in to an account and flag any suspicious activity, such as multiple logins from different locations.
    4. IP address restrictions: allow users to specify trusted IP addresses or ranges from which they can access their accounts, enhancing security by restricting sessions to known and approved locations.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Concurrent Sessions in `<endpoint / parameter>`
 - **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-SESS-11; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/10-Session_Management/11-Concurrent_Sessions/

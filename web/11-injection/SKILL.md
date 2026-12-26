@@ -5,7 +5,7 @@ description: Injection — overview and test index for authorized web applicatio
 
 # Injection Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/11-Injection/
 
@@ -37,8 +37,51 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/11-In
 - [24 Server-side URL Redirect](24-server-side-url-redirect/SKILL.md) — WSTG-INJT-24
 - [25 Regular Expression Denial of Service](25-regular-expression-denial-of-service/SKILL.md) — WSTG-INJT-25
 
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
+- Search, filter, sort, export, template and file-handling features.
+- Second-order sinks where stored input is later used in a query/command/template.
+
+### Prerequisites
+
+- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
+- A disposable/lab target or non-production data before any write or time-based payload.
+- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
+
+### Reading responses
+
+- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
+- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
+
+### Verifying a finding
+
+- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
+- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
+
+### Common false positives
+
+- A 500 from malformed input is not injection unless you can show interpreter-level control.
+- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
+
+### Mistakes to avoid
+
+- Running destructive or stacked write payloads against production.
+- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
+
+### Tooling
+
+`sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+
+Always confirm automated results by hand.
+
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

@@ -1,50 +1,26 @@
 ---
 name: identify-application-entry-points
-description: "Testing for Identify Application Entry Points (WSTG-INFO-06; WSTG 4.2 WSTG-INFO-06): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Catalogue every request the application accepts — GET and POST parameters, headers, cookies and hidden fields — with a proxy, OWASP Attack Surface Detector and OWASP Noir. Use when building the parameter inventory that later injection and authorization tests depend on."
 ---
 
 # Identify Application Entry Points
 
-> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[05 Information Gathering](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify possible entry and injection points through request and response analysis.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INFO-06 — https://wstg.owasp.org/latest/05-Information_Gathering/06-Identify_Application_Entry_Points/
 - **WSTG 4.2:** WSTG-INFO-06 — Identify Application Entry Points
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Enumerating the application and its attack surface is a key precursor before any thorough testing can be undertaken, as it allows the tester to identify likely areas of weakness. This section aims to help identify and map out areas within the application that should be investigated once enumeration and mapping have been completed.
 
-## 4. Attack Surface
-
-- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
-- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
-- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
-
-## 5. Prerequisites
-
-- A defined, authorized scope (which hosts, domains and IP ranges are in play).
-- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
-- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Before any testing begins, the tester should always get a good understanding of the application and how the user and browser communicates with it. As the tester walks through the application, they should pay attention to all HTTP requests as well as every parameter and form field that is passed to the application. They should pay special attention to when GET requests are used and when POST requests are used to pass parameters to the application. In addition, they also need to pay attention to when other methods for RESTful services are used.
 
@@ -190,7 +166,7 @@ To send every endpoint through an intercepting proxy for manual testing, add `--
 noir scan railsgoat -u http://localhost:3000 --probe-via http://127.0.0.1:8080
 ```
 
-Noir can also export an OpenAPI document for import into ZAP or Burp Suite. See [API Reconnaissance](https://wstg.owasp.org/latest/05-Information_Gathering/16-API_Testing/01-Reconnaissance/#server-side-source-code) for an example.
+Noir can also export an OpenAPI document for import into ZAP or Burp Suite. See [API Reconnaissance](https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/#server-side-source-code) for an example.
 
 ### Application Entry Points
 
@@ -228,7 +204,7 @@ It can be noted that the parameters are sent in several locations:
 
 Having a variety of injection locations provides the attacker with chaining possibilities that could improve the chances of finding a bug in the handling code.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org/)
 - [Burp Suite](https://www.portswigger.net/burp/)
@@ -237,47 +213,24 @@ Having a variety of injection locations provides the attacker with chaining poss
 - Content and parameter discovery: [ffuf](https://github.com/ffuf/ffuf), [feroxbuster](https://github.com/epi052/feroxbuster), [Arjun](https://github.com/s0md3v/Arjun)
 - Crawlers: [katana](https://github.com/projectdiscovery/katana), [hakrawler](https://github.com/hakluke/hakrawler)
 - Historical URL sources: [gau](https://github.com/lc/gau), [waybackurls](https://github.com/tomnomnom/waybackurls), [waymore](https://github.com/xnl-h4ck3r/waymore)
-- See also the tooling listed in [API Reconnaissance](https://wstg.owasp.org/latest/05-Information_Gathering/16-API_Testing/01-Reconnaissance/) (Kiterunner, LinkFinder, jsluice, xnLinkFinder, and Param Miner).
+- See also the tooling listed in [API Reconnaissance](https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/) (Kiterunner, LinkFinder, jsluice, xnLinkFinder, and Param Miner).
 
 Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- This is a mapping activity; the remediation is to keep the surface deliberate.
+- Generate the parameter and endpoint inventory from code or schema, and review it when the surface changes.
+- Remove unused parameters and legacy entry points instead of ignoring them.
+- Validate every documented entry point against a schema, and reject unknown parameters rather than ignoring them.
 
-## 10. Response Analysis
-
-- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
-- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
-
-## 11. Vulnerability Verification
-
-- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
-- Record the exact URL, request and response that prove the exposure.
-
-## 12. False Positives
-
-- Default/placeholder pages and intentionally public files are not findings.
-- A version string in a header may be deliberately faked or set by a proxy.
-
-## 13. Common Mistakes
-
-- Going out of scope while pivoting through discovered subdomains or third parties.
-- Reporting discovery (an open directory) as impact without showing what it exposes.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Identify Application Entry Points in `<endpoint / parameter>`
 - **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INFO-06 / WSTG 4.2 WSTG-INFO-06; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/06-Identify_Application_Entry_Points/
 - [RFC 9110 - HTTP Semantics](https://datatracker.ietf.org/doc/html/rfc9110)

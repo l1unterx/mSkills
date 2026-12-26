@@ -1,26 +1,23 @@
 ---
 name: cross-site-script-inclusion
-description: "Testing for Cross Site Script Inclusion (WSTG-CLNT-12; WSTG 4.2 WSTG-CLNT-13): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test for XSSI: dynamically generated JavaScript, JSONP endpoints and script-included responses that disclose per-user data when loaded cross-origin with the victim's cookies. Use when an endpoint returns JavaScript or a JSON variant with credentials attached."
 ---
 
 # Cross Site Script Inclusion
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Locate sensitive data across the system.
 - Assess the leakage of sensitive data through various techniques.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-12 — https://wstg.owasp.org/latest/15-Client-side/12-Cross_Site_Script_Inclusion/
 - **WSTG 4.2:** WSTG-CLNT-13 — Testing for Cross Site Script Inclusion
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Cross Site Script Inclusion (XSSI) vulnerability allows sensitive data leakage across-origin or cross-domain boundaries. Sensitive data could include authentication-related data (such as login states, cookies, auth tokens, and session IDs) or user's personal or sensitive personal data (such as email addresses, phone numbers, credit card details, and social security numbers). XSSI is a client-side attack similar to Cross Site Request Forgery (CSRF) but has a different purpose. Where CSRF uses the authenticated user context to execute certain state-changing actions inside a victim’s page (for example, transferring money to the attacker's account, modifying privileges, or resetting a password), XSSI instead uses JavaScript on the client-side to leak sensitive data from authenticated sessions.
 
@@ -30,31 +27,11 @@ When the browser opens a website with `<script>` tags, the resources are fetched
 
 Historical browser vulnerabilities (such as in IE9/10) allowed data leakage via detailed runtime error messages. This technique is no longer representative of modern browser behavior. By setting the charset attribute of the `<script>` tag, an attacker or tester can enforce UTF-16 encoding, allowing data leakage for other data formats (e.g. JSON) in some cases. For more on these attacks, see [Identifier based XSSI attacks](https://www.mbsd.jp/Whitepaper/xssi.pdf).
 
-## 4. Attack Surface
-
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
-
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### SameSite Cookie Considerations
 
-The examples below rely on the browser attaching the victim's authentication cookie to a cross-site `<script src="...">` request - a subresource load, not a top-level navigation. Per the [`SameSite`](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/02-Cookies_Attributes/#samesite-attribute) behavior described in the Cookie Attributes section, `Lax` cookies are not sent on subresource requests, so by default these PoCs won't leak data in a browser that defaults to `Lax` (Chromium-based browsers, since 2020) unless the session cookie explicitly sets `SameSite=None; Secure`.
+The examples below rely on the browser attaching the victim's authentication cookie to a cross-site `<script src="...">` request - a subresource load, not a top-level navigation. Per the [`SameSite`](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/#samesite-attribute) behavior described in the Cookie Attributes section, `Lax` cookies are not sent on subresource requests, so by default these PoCs won't leak data in a browser that defaults to `Lax` (Chromium-based browsers, since 2020) unless the session cookie explicitly sets `SameSite=None; Secure`.
 
 This doesn't mean the underlying vulnerability is fixed - only that reproducing it now depends on the cookie's `SameSite` configuration and the browser under test. Check the `Set-Cookie` header directly. Retesting in Firefox or Safari won't help if a PoC doesn't fire: a `<script src="...">` load from another site is a third-party request, and by default Firefox partitions and Safari blocks third-party cookies, so the session cookie isn't sent.
 
@@ -234,46 +211,20 @@ The sensitive data can be leaked with the following JavaScript code:
 ...
 ```
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages. Always confirm automated results manually.
+- Do not return sensitive data from endpoints that can be loaded as a script. Serve JSON with `Content-Type: application/json` and `X-Content-Type-Options: nosniff`.
+- Retire JSONP; use CORS with an explicit origin allowlist instead.
+- Require a CSRF token or a custom header on sensitive data endpoints, so they cannot be fetched by a plain `<script>` include.
+- Prefix JSON responses with an infinite loop or `)]}',` guard where legacy clients make JSONP unavoidable.
+- Set `SameSite=Lax` or `Strict` on session cookies so they are not attached to cross-site script includes.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Cross Site Script Inclusion in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-12 / WSTG 4.2 WSTG-CLNT-13; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/12-Cross_Site_Script_Inclusion/

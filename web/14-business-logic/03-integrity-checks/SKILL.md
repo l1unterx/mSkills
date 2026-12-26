@@ -1,28 +1,25 @@
 ---
 name: integrity-checks
-description: "Testing for Integrity Checks (WSTG-BUSL-03; WSTG 4.2 WSTG-BUSL-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test whether the application protects data it assumes is unmodifiable: client-held totals and hashes, non-editable fields accepted on update, audit log completeness, and tamper detection on stored records. Use when trust is placed in data returning from the client."
 ---
 
 # Integrity Checks
 
-> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[14 Business Logic](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review the project documentation for components of the system that move, store, or handle data.
 - Determine what type of data is logically acceptable by the component and what types the system should guard against.
 - Determine who should be allowed to modify or read that data in each component.
 - Attempt to insert, update, or delete data values used by each component that should not be allowed per the business logic workflow.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-BUSL-03 — https://wstg.owasp.org/latest/14-Business_Logic/03-Integrity_Checks/
 - **WSTG 4.2:** WSTG-BUSL-03 — Test Integrity Checks
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Many applications are designed to display different fields depending on the user or situation by leaving some inputs hidden. However, in many cases it is possible to submit hidden field values to the server using a proxy. In these cases the server-side controls must be smart enough to perform relational or server-side edits to ensure that the proper data is allowed to the server based on user and application specific business logic.
 
@@ -48,27 +45,7 @@ Suppose the motor vehicle administration system required an employee initially v
 
 Many systems include logging for auditing and troubleshooting purposes. But, how good/valid is the information in these logs? Can they be manipulated by attackers either intentionally or accidentally having their integrity destroyed?
 
-## 4. Attack Surface
-
-- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
-- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
-- File uploads and any trust placed in client-side validation.
-
-## 5. Prerequisites
-
-- A working test account and a clear understanding of the intended workflow and rules.
-- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Specific Testing Method 1
 
@@ -85,7 +62,7 @@ Many systems include logging for auditing and troubleshooting purposes. But, how
 - List components of the application or system that could be impacted, for example logs or databases.
 - For each component identified, try to read, edit or remove its information. For example log files should be identified and Testers should try to manipulate the data/information being collected.
 
-## 8. Automated Testing
+## Automated Testing
 
 - Various system/application tools such as editors and file manipulation tools.
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
@@ -93,41 +70,17 @@ Many systems include logging for auditing and troubleshooting purposes. But, how
 
 Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing.
 
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Compare the outcome of the abused flow against the intended business rule, not a technical error.
-- Look for the application accepting states it should reject (negative totals, skipped steps).
-
-## 11. Vulnerability Verification
-
-- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
-
-## 12. False Positives
-
-- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
-
-## 13. Common Mistakes
-
-- Placing real orders / moving real money; always use test data and confirm it is non-production.
-- Describing the trick without tying it to concrete business impact.
-
-## 14. Remediation
+## Remediation
 
 The application should follow strict access controls on how data and artifacts can be modified and read, and through trusted channels that ensure the integrity of the data. Proper logging should be set in place to review and ensure that no unauthorized access or modification is happening.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Integrity Checks in `<endpoint / parameter>`
 - **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-BUSL-03 / WSTG 4.2 WSTG-BUSL-03; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/03-Integrity_Checks/
 - [Implementing Referential Integrity and Shared Business Logic in a RDB](https://agiledata.org/essays/referentialIntegrity.html)
@@ -137,4 +90,4 @@ The application should follow strict access controls on how data and artifacts c
 
 **Related test cases:**
 
-All [Injection Testing](https://wstg.owasp.org/latest/14-Business_Logic/11-Injection/README/) test cases.
+All [Injection Testing](https://wstg.owasp.org/latest/11-Injection/README/) test cases.

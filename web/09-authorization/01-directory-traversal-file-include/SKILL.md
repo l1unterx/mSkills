@@ -1,26 +1,23 @@
 ---
 name: directory-traversal-file-include
-description: "Testing for Directory Traversal and File Include (WSTG-ATHZ-01; WSTG 4.2 WSTG-ATHZ-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test for path traversal and file inclusion: ../ sequences, encoded and double-encoded traversal, absolute paths, null bytes, Windows-specific paths, and local and remote file inclusion. Use when a parameter names a file, template, path or language resource."
 ---
 
 # Directory Traversal and File Include
 
-> Part of **[09 Authorization](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[09 Authorization](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify injection points that pertain to path traversal.
 - Assess bypassing techniques and identify the extent of path traversal.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ATHZ-01 — https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/
 - **WSTG 4.2:** WSTG-ATHZ-01 — Testing Directory Traversal File Include
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Many web applications use and manage files as part of their daily operation. Using input validation methods that have not been well designed or deployed, an aggressor could exploit the system in order to read or write files that are not intended to be accessible. In particular situations, it could be possible to execute arbitrary code or system commands.
 
@@ -41,27 +38,7 @@ During an assessment, to discover path traversal and file include flaws, testers
 1. Input Vectors Enumeration (a systematic evaluation of each input vector)
 2. Testing Techniques (a methodical evaluation of each attack technique used by an attacker to exploit the vulnerability)
 
-## 4. Attack Surface
-
-- Every object reference (IDs, filenames, paths) and every privileged action or endpoint.
-- Horizontal (other users' data) and vertical (higher-role) access boundaries.
-- Direct object access, directory traversal, and hidden/forced-browsing endpoints.
-
-## 5. Prerequisites
-
-- Two accounts at different privilege levels (and two same-level accounts for horizontal tests).
-- A proxy to capture and replay requests; the app mapped so you know which action needs which role.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing
 
@@ -179,7 +156,7 @@ file=....\\....\\boot.ini
 file= ..\..\boot.ini
 ```
 
-## 8. Automated Testing
+## Automated Testing
 
 - [DotDotPwn - The Directory Traversal Fuzzer](https://github.com/wireghoul/dotdotpwn)
 - [Path Traversal Fuzz Strings (from WFuzz Tool)](https://github.com/xmendez/wfuzz/blob/master/wordlist/Injections/Traversal.txt)
@@ -190,43 +167,21 @@ file= ..\..\boot.ini
 
 Supporting tools for this area: Burp (Repeater, Autorize/Auth Analyzer extensions), `ffuf` for IDOR ranges and forced browsing.
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Do not pass user input to filesystem APIs. Map an allowlist of identifiers to server-side paths instead.
+- If a path must be built, canonicalize it (`realpath`) and verify the result is still inside the intended base directory — check after resolution, not before.
+- Reject traversal sequences rather than stripping them; stripping is defeated by `....//` and double encoding.
+- Disable remote file inclusion (`allow_url_include`, `allow_url_fopen` in PHP) and run the application with least filesystem privilege.
+- Serve user files from a dedicated store or object storage, not from a path the web server also interprets.
 
-## 10. Response Analysis
-
-- A successful privileged response for a low-privilege session is the signal — compare to the denied baseline.
-- Check the body, not just the status code: some apps return 200 with empty/filtered data.
-
-## 11. Vulnerability Verification
-
-- Replay one user's request in another user's session (swap only the auth token) and show the data returned.
-- Confirm the access is real (the returned object belongs to the other user), not a generic page.
-
-## 12. False Positives
-
-- Access to data the role is legitimately allowed to see is not IDOR.
-- A 200 that returns an error page or empty object is not confirmed access.
-
-## 13. Common Mistakes
-
-- Modifying or deleting other users' real data to 'prove' access instead of read-only proof.
-- Testing with a single account and assuming, rather than demonstrating, the boundary.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Directory Traversal and File Include in `<endpoint / parameter>`
 - **Severity:** Broken access control is frequently High-Critical (OWASP Top 10 A01).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ATHZ-01 / WSTG 4.2 WSTG-ATHZ-01; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/
 - [PayloadsAllTheThings - Directory Traversal](https://github.com/swisskyrepo/PayloadsAllTheThings/tree/master/Directory%20Traversal)
@@ -239,5 +194,5 @@ Remove the root cause for this class of issue (validate, encode, authorize or co
 
 **Related test cases:**
 
-- [File Inclusion](https://wstg.owasp.org/latest/09-Authorization/11-Injection/05.1-File_Inclusion/)
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/09-Authorization/11-Injection/23-Server-Side_Request_Forgery/)
+- [File Inclusion](https://wstg.owasp.org/latest/11-Injection/05.1-File_Inclusion/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)

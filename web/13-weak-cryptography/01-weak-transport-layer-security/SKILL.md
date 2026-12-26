@@ -1,53 +1,30 @@
 ---
 name: weak-transport-layer-security
-description: "Testing for Weak Transport Layer Security (WSTG-CRYP-01; WSTG 4.2 WSTG-CRYP-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test TLS as actually negotiated: protocol versions and cipher suites, certificate validity, chain and hostname, known implementation vulnerabilities, mixed active content, and HTTP-to-HTTPS redirect behavior, using testssl.sh, sslscan and openssl s_client. Use on every HTTPS service in scope."
 ---
 
 # Weak Transport Layer Security
 
-> Part of **[13 Weak Cryptography](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[13 Weak Cryptography](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Validate the service configuration.
 - Review the digital certificate's cryptographic strength and validity.
 - Ensure that the TLS security is not bypassable and is properly implemented across the application.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CRYP-01 — https://wstg.owasp.org/latest/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/
 - **WSTG 4.2:** WSTG-CRYP-01 — Testing for Weak Transport Layer Security
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 When information is sent between the client and the server, it must be encrypted and protected in order to prevent an attacker from being able to read or modify it. This is most commonly done using HTTPS, which uses the [Transport Layer Security (TLS)](https://en.wikipedia.org/wiki/Transport_Layer_Security) protocol, a replacement for the older Secure Socket Layer (SSL) protocol. TLS also provides a way for the server to demonstrate to the client that they have connected to the correct server, by presenting a trusted digital certificate.
 
 Over the years there have been a large number of cryptographic weaknesses identified in the SSL and TLS protocols, as well as in the ciphers that they use. Additionally, many of the implementations of these protocols have also had serious vulnerabilities. As such, it is important to test that sites are not only implementing TLS, but that they are doing so in a secure manner.
 
-## 4. Attack Surface
-
-- TLS configuration, certificate validity, and protocol/cipher negotiation.
-- Data in transit over cleartext channels; stored/transmitted tokens and their algorithms.
-- Padding/MAC handling and custom or weak cryptographic primitives.
-
-## 5. Prerequisites
-
-- `testssl.sh`/`sslscan`/`openssl s_client`, `nmap` ssl scripts, and a proxy.
-- Network position to observe cleartext where relevant (authorized).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Transport layer security related issues can be broadly split into the following areas:
 
@@ -124,8 +101,8 @@ Over the years there have been vulnerabilities in the various TLS implementation
 As well as the underlying TLS configuration being securely configured, the application also needs to use it in a secure way. Some of these points are addressed elsewhere in this guide:
 
 - [Not sending sensitive data over unencrypted channels (WSTG-CRYP-03)](https://wstg.owasp.org/latest/13-Weak_Cryptography/03-Sensitive_Information_Sent_via_Unencrypted_Channels/)
-- [Setting the HTTP Strict-Transport-Security header (WSTG-CONF-06)](https://wstg.owasp.org/latest/13-Weak_Cryptography/06-Configuration_and_Deployment_Management/06-HTTP_Strict_Transport_Security/)
-- [Setting the Secure flag on cookies (WSTG-SESS-02)](https://wstg.owasp.org/latest/13-Weak_Cryptography/10-Session_Management/02-Cookies_Attributes/)
+- [Setting the HTTP Strict-Transport-Security header (WSTG-CONF-06)](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/06-HTTP_Strict_Transport_Security/)
+- [Setting the Secure flag on cookies (WSTG-SESS-02)](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/)
 
 #### Mixed Active Content
 
@@ -141,45 +118,21 @@ However, if an attacker is able to intercept this initial request, they could re
 
 In order to defend against this type of attack, the site must be added to the [preload list](https://hstspreload.org).
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: `testssl.sh`, `sslscan`, `openssl s_client`, `nmap --script ssl-*`. Always confirm automated results manually.
+- Serve TLS 1.2 and 1.3 only; disable SSLv2/3 and TLS 1.0/1.1, and remove RC4, 3DES, export and anonymous cipher suites.
+- Prefer forward-secret suites (ECDHE) and enable them in server-preferred order.
+- Keep certificates valid, correctly chained, and matched to every hostname served; automate renewal.
+- Redirect HTTP to HTTPS and enforce HSTS with an adequate `max-age`, `includeSubDomains` and, where appropriate, preload.
+- Remove mixed active content so a single plaintext script cannot undo the channel.
 
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Map each weakness to what the server actually negotiates, and whether it is exploitable in context.
-- Check certificate chain, hostname, expiry and trust, not just cipher lists.
-
-## 11. Vulnerability Verification
-
-- Confirm with a real handshake or captured packet rather than a scanner banner alone.
-
-## 12. False Positives
-
-- Legacy protocol *offered* but never negotiated by real clients may be low risk — state the context.
-- Self-signed certs on internal/staging hosts may be acceptable by policy.
-
-## 13. Common Mistakes
-
-- Equating a scanner's grade with exploitability without an attack scenario.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Weak Transport Layer Security in `<endpoint / parameter>`
 - **Severity:** Cleartext transmission of secrets Medium-High; weak-but-not-negotiated config often Low.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CRYP-01 / WSTG 4.2 WSTG-CRYP-01; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/
 - [OWASP Transport Layer Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html)

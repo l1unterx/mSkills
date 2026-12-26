@@ -1,25 +1,22 @@
 ---
 name: oauth-weaknesses
-description: "Testing for OAuth Weaknesses (WSTG-ATHZ-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test an OAuth 2.0 deployment: deprecated grant types (implicit, resource-owner password), public vs confidential client handling, redirect_uri validation, PKCE, the state parameter and CSRF, scope handling, and token and code leakage via referrer or history. Use when authorization is delegated via OAuth."
 ---
 
 # OAuth Weaknesses
 
-> Part of **[09 Authorization](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[09 Authorization](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Determine if OAuth2 implementation is vulnerable or using a deprecated or custom implementation.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ATHZ-05 — https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 [OAuth2.0](https://oauth.net/2/) (hereinafter referred to as OAuth) is an authorization framework that allows a client to access resources on the behalf of its user.
 
@@ -51,27 +48,7 @@ Two flows will be deprecated in the release of [OAuth2.1](https://oauth.net/2.1/
 
 OAuth flows are a complex topic, and the above includes only a summary of the key areas. The inline references contain further information about the specific flows.
 
-## 4. Attack Surface
-
-- Every object reference (IDs, filenames, paths) and every privileged action or endpoint.
-- Horizontal (other users' data) and vertical (higher-role) access boundaries.
-- Direct object access, directory traversal, and hidden/forced-browsing endpoints.
-
-## 5. Prerequisites
-
-- Two accounts at different privilege levels (and two same-level accounts for horizontal tests).
-- A proxy to capture and replay requests; the app mapped so you know which action needs which role.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Deprecated Grant Types
 
@@ -200,7 +177,7 @@ Reviewing the HTML meta tags (although this tag is [not supported](https://caniu
 
 > **Detailed sub-techniques** (kept in a reference file to keep this skill concise): see [references/oauth-weaknesses-techniques.md](references/oauth-weaknesses-techniques.md). Covers: OAuth Authorization Server Weaknesses, OAuth Client Weaknesses.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [BurpSuite](https://portswigger.net/burp/releases)
 - [OAUTHScan](https://github.com/akabe1/OAUTHScan), a Burp Suite extension with passive and active checks for OAuth and OpenID Connect flows
@@ -208,31 +185,7 @@ Reviewing the HTML meta tags (although this tag is [not supported](https://caniu
 
 Supporting tools for this area: Burp (Repeater, Autorize/Auth Analyzer extensions), `ffuf` for IDOR ranges and forced browsing.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- A successful privileged response for a low-privilege session is the signal — compare to the denied baseline.
-- Check the body, not just the status code: some apps return 200 with empty/filtered data.
-
-## 11. Vulnerability Verification
-
-- Replay one user's request in another user's session (swap only the auth token) and show the data returned.
-- Confirm the access is real (the returned object belongs to the other user), not a generic page.
-
-## 12. False Positives
-
-- Access to data the role is legitimately allowed to see is not IDOR.
-- A 200 that returns an error page or empty object is not confirmed access.
-
-## 13. Common Mistakes
-
-- Modifying or deleting other users' real data to 'prove' access instead of read-only proof.
-- Testing with a single account and assuming, rather than demonstrating, the boundary.
-
-## 14. Remediation
+## Remediation
 
 - When implementing OAuth, always consider the technology used and whether the application is a server-side application that can avoid revealing secrets, or a client-side application that cannot.
 - Prefer the Authorization Code flow with PKCE for both public and confidential clients. One exception may be machine-to-machine Client Credentials flows.
@@ -240,15 +193,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Use POST parameters or header values to transport secrets.
 - When no other possibilities exists (for example, in legacy applications that can not be migrated), implement additional security headers such as a `Referrer-Policy`.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** OAuth Weaknesses in `<endpoint / parameter>`
 - **Severity:** Broken access control is frequently High-Critical (OWASP Top 10 A01).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ATHZ-05; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses/
 - [User Authentication with OAuth 2.0](https://oauth.net/articles/authentication/)
@@ -261,4 +212,4 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 **Related test cases:**
 
-- [JSON Web Tokens](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/10-JSON_Web_Tokens/)
+- [JSON Web Tokens](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/)

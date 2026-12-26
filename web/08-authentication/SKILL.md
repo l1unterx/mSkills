@@ -5,7 +5,7 @@ description: Authentication — overview and test index for authorized web appli
 
 # Authentication Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/08-Authentication/
 
@@ -25,8 +25,51 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/08-Au
 - [12 Passkeys and WebAuthn](12-passkeys-and-webauthn/SKILL.md) — WSTG-ATHN-12
 - [13 OpenID Connect Relying Party](13-openid-connect-relying-party/SKILL.md) — WSTG-ATHN-13
 
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
+- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
+- Lockout, throttling and credential-handling logic.
+
+### Prerequisites
+
+- Valid credentials for one or more roles and permission to attempt (limited) brute force.
+- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
+- Agreement on account-lockout risk before any guessing.
+
+### Reading responses
+
+- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
+- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
+
+### Verifying a finding
+
+- Prove authentication with credentials or tokens you should not be able to use.
+- Keep proof minimal: one bypassed login, not a full credential dump.
+
+### Common false positives
+
+- A login that 'works' with test creds you were given is not a bypass.
+- Timing differences within network jitter are not a reliable oracle — repeat and average.
+
+### Mistakes to avoid
+
+- Locking out or disabling real user accounts through aggressive guessing.
+- Testing against production SSO/IdP without explicit scope for the identity provider.
+
+### Tooling
+
+Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling.
+
+Always confirm automated results by hand.
+
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

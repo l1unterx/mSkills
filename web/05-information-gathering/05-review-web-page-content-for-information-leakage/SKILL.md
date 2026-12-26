@@ -1,27 +1,24 @@
 ---
 name: review-web-page-content-for-information-leakage
-description: "Testing for Review Web Page Content for Information Leakage (WSTG-INFO-05; WSTG 4.2 WSTG-INFO-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Hunt secrets in what the browser already receives: HTML comments and metadata, JavaScript bundles, exposed source maps (.map), hardcoded API keys and endpoints, and redirect responses that leak internals. Use when reviewing client-side source for credentials or hidden functionality."
 ---
 
 # Review Web Page Content for Information Leakage
 
-> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[05 Information Gathering](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review web page comments, metadata, and redirect bodies to find any information leakage.
 - Gather JavaScript files and review the JS code to better understand the application and to find any information leakage.
 - Identify if source map files or other front-end debug files exist.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INFO-05 — https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/
 - **WSTG 4.2:** WSTG-INFO-05 — Review Webpage Content for Information Leakage
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 It is very common, and even recommended, for programmers to include detailed comments and metadata on their source code. However, comments and metadata included in the HTML code might reveal internal information that should not be available to potential attackers. Comments and metadata review should be done in order to determine if any information is being leaked. Additionally some applications may leak information in the body of redirect responses.
 
@@ -29,28 +26,7 @@ For modern web apps, the use of client-side JavaScript for the front end is beco
 
 For large web applications, performance issues are a big concern to programmers. Programmers have used different methods to optimize front-end performance, including Syntactically Awesome Style Sheets (Sass), Sassy CSS (SCSS), and webpack. Using these technologies, front-end code will sometimes become harder to understand and difficult to debug, and because of it, programmers often deploy source map files for debugging purposes. A "source map" is a special file that connects a minified/uglified version of an asset (CSS or JavaScript) to the original authored version. Programmers are still debating whether or not to bring source map files to the production environment. However, it is undeniable that source map files or files for debugging if released to the production environment will make their source more human-readable. It can make it easier for attackers to find vulnerabilities from the front end or collect sensitive information from it. JavaScript code review should be done in order to determine if any debug files are exposed from the front end. Depending on the context and sensitivity of the project, a security expert should decide whether the files should exist in the production environment or not.
 
-## 4. Attack Surface
-
-- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
-- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
-- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
-
-## 5. Prerequisites
-
-- A defined, authorized scope (which hosts, domains and IP ranges are in play).
-- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
-- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Review Web Page Comments and Metadata
 
@@ -167,7 +143,7 @@ jsluice secrets bundle.js
 python linkfinder.py -i bundle.js -o cli
 ```
 
-Cross-reference extracted endpoints and parameters with the results of archive URL collection (gau / waybackurls / waymore) and the techniques described in [Identify Application Entry Points](https://wstg.owasp.org/latest/05-Information_Gathering/06-Identify_Application_Entry_Points/), and the [API Reconnaissance](https://wstg.owasp.org/latest/05-Information_Gathering/16-API_Testing/01-Reconnaissance/) chapter.
+Cross-reference extracted endpoints and parameters with the results of archive URL collection (gau / waybackurls / waymore) and the techniques described in [Identify Application Entry Points](https://wstg.owasp.org/latest/05-Information_Gathering/06-Identify_Application_Entry_Points/), and the [API Reconnaissance](https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/) chapter.
 
 ### Identifying Source Map Files
 
@@ -240,7 +216,7 @@ Check metadata fields such as:
 - Creation Tool
 - Library Version
 
-## 8. Automated Testing
+## Automated Testing
 
 - [wget](https://www.gnu.org/software/wget)
 - Browser "view source" function
@@ -261,43 +237,21 @@ Check metadata fields such as:
 
 Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Strip comments, debug markers and internal hostnames from production builds as a build step, not by hand.
+- Do not ship source maps to production, or restrict them to authenticated internal users.
+- Keep secrets out of client-side code entirely: anything the browser receives is public. Rotate any key that has shipped.
+- Review bundles in CI with a secret scanner, and fail the build on a hit.
+- Serve only the assets the application needs; remove stale files from the web root.
 
-## 10. Response Analysis
-
-- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
-- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
-
-## 11. Vulnerability Verification
-
-- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
-- Record the exact URL, request and response that prove the exposure.
-
-## 12. False Positives
-
-- Default/placeholder pages and intentionally public files are not findings.
-- A version string in a header may be deliberately faked or set by a proxy.
-
-## 13. Common Mistakes
-
-- Going out of scope while pivoting through discovered subdomains or third parties.
-- Reporting discovery (an open directory) as impact without showing what it exposes.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Review Web Page Content for Information Leakage in `<endpoint / parameter>`
 - **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INFO-05 / WSTG 4.2 WSTG-INFO-05; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/
 - [KeyHacks](https://github.com/streaak/keyhacks)

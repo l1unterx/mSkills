@@ -1,52 +1,28 @@
 ---
 name: map-application-architecture
-description: "Testing for Map Application Architecture (WSTG-INFO-09; WSTG 4.2 WSTG-INFO-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Map what sits behind the URL: reverse proxies, CDNs, WAFs, load balancers, PaaS and serverless runtimes, microservices, static storage, databases, authentication back ends and third-party APIs. Use when you need to know which component will actually process (or block) your payload."
 ---
 
 # Map Application Architecture
 
-> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[05 Information Gathering](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Understand the architecture of the application and the technologies in use.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INFO-09 — https://wstg.owasp.org/latest/05-Information_Gathering/09-Map_Application_Architecture/
 - **WSTG 4.2:** WSTG-INFO-10 — Map Application Architecture
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 In order to effectively test an application, and to be able to provide meaningful recommendations on how to address any of the issues identified, it is important to understand what one is actually testing. Additionally, it could be helpful to determine whether specific components should be considered out-of-scope for testing.
 
 Modern web applications can vary significantly in complexity, from a simple script running on a single server to a highly complex application spread across dozens of different systems, languages and components. There may also be additional network-level components such as firewalls or intrusion protection systems that can have a significant impact on testing.
 
-## 4. Attack Surface
-
-- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
-- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
-- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
-
-## 5. Prerequisites
-
-- A defined, authorized scope (which hosts, domains and IP ranges are in play).
-- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
-- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 When testing from a black-box perspective, it is important to try and build a clear picture of how the application works, and which technologies and components are in place. In some cases, it is possible to test for specific components such as a web application firewall, while other components can be identified by inspecting the behavior of the application.
 
@@ -92,7 +68,7 @@ Many applications store static content on dedicated storage platforms, rather th
 - `BUCKET.s3.amazonaws.com` or `s3.REGION.amazonaws.com/BUCKET` for Amazon S3 Buckets
 - `ACCOUNT.blob.core.windows.net` for Azure Storage Accounts
 
-These storage accounts can often expose sensitive files, as discussed in the [Cloud Storage](https://wstg.owasp.org/latest/05-Information_Gathering/06-Configuration_and_Deployment_Management/09-Cloud_Storage/) section.
+These storage accounts can often expose sensitive files, as discussed in the [Cloud Storage](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/09-Cloud_Storage/) section.
 
 #### Database
 
@@ -166,7 +142,7 @@ Load balancers can be difficult to detect, but can sometimes be identified by ma
 
 - Inconsistent system times
 - Different internal IP addresses or hostnames in detailed error messages
-- Different addresses returned from [Server-Side Request Forgery (SSRF)](https://wstg.owasp.org/latest/05-Information_Gathering/11-Injection/23-Server-Side_Request_Forgery/)
+- Different addresses returned from [Server-Side Request Forgery (SSRF)](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
 
 They may also be indicated by the presence of specific cookies (for example, F5 BIG-IP load balancers will create a cookie called `BIGipServer`.
 
@@ -189,7 +165,7 @@ If the site is behind a CDN, it could be useful to identify the back-end servers
 - Emails sent by the application may come direct from the back-end server, which could reveal its IP address
 - DNS grinding, zone transfers or certificate transparency lists for a domain may reveal it on a subdomain
 - Scanning the IP ranges known to be used by the company may help identify the back-end server
-- Exploiting [Server-Side Request Forgery (SSRF)](https://wstg.owasp.org/latest/05-Information_Gathering/11-Injection/23-Server-Side_Request_Forgery/) may reveal the IP address
+- Exploiting [Server-Side Request Forgery (SSRF)](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/) may reveal the IP address
 - Detailed error messages from the application may expose IP addresses or hostnames
 
 ### Security Components
@@ -222,46 +198,19 @@ Because a WAF blocks malicious requests, it can be detected by adding common att
 
 If a cloud-based WAF is in use, then it may be possible to bypass it by directly accessing the back-end server, using the same methods discussed in the [Content Delivery Network](#content-delivery-network-cdn) section.
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery). Always confirm automated results manually.
+- This is a mapping activity; the remediation is architectural hygiene.
+- Keep an up-to-date architecture diagram and data-flow map, including third-party services and where trust boundaries sit.
+- Make sure every component that terminates or forwards requests normalizes them consistently, so no two parsers disagree.
+- Review third-party dependencies and their access periodically, and remove those no longer used.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
-- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
-
-## 11. Vulnerability Verification
-
-- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
-- Record the exact URL, request and response that prove the exposure.
-
-## 12. False Positives
-
-- Default/placeholder pages and intentionally public files are not findings.
-- A version string in a header may be deliberately faked or set by a proxy.
-
-## 13. Common Mistakes
-
-- Going out of scope while pivoting through discovered subdomains or third parties.
-- Reporting discovery (an open directory) as impact without showing what it exposes.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Map Application Architecture in `<endpoint / parameter>`
 - **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INFO-09 / WSTG 4.2 WSTG-INFO-10; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/09-Map_Application_Architecture/

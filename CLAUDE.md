@@ -60,19 +60,33 @@ not tested.
 
 ## 6. How this library is organized
 
-- `web/<NN-section>/SKILL.md` — section overview + index of its tests.
-- `web/<NN-section>/<NN-test>/SKILL.md` — one WSTG test, in the 16-section format
-  (Objective → WSTG References → Technical Background → Attack Surface → Prerequisites
-  → Testing Methodology → Manual Testing → Automated Testing → Practical Examples →
-  Response Analysis → Vulnerability Verification → False Positives → Common Mistakes →
-  Remediation → Reporting → Further Reading). Sections are adapted or omitted when not
-  relevant.
-- `web/.../references/` — detailed sub-techniques split out of a skill to keep it concise.
+Shared guidance is stored once. Before using a skill, assume these two files:
+
+- [`references/methodology.md`](references/methodology.md) — the six-step testing loop,
+  proof discipline, how to read a response, and the false-positive checks common to every
+  test.
+- `web/<NN-section>/SKILL.md` — the section overview: its test index plus
+  **Testing notes for this section** (attack surface, prerequisites, tooling, verification,
+  false positives and common mistakes for that whole family of tests).
+
+Then the test itself:
+
+- `web/<NN-section>/<NN-test>/SKILL.md` — one WSTG test: Objective → References →
+  Technical Background → *(Attack Surface, when the section-wide surface does not fit)* →
+  Manual Testing → Automated Testing → *(Verification & False Positives, when the
+  section-wide guidance does not fit)* → Remediation → Reporting → Further Reading.
+- `web/<NN-section>/<NN-test>/references/` — deep technique detail split out of a skill,
+  to be read when the skill points to it.
 - `checklists/` — [master WSTG checklist](checklists/wstg-checklist.md) and the
   [engagement checklist](checklists/engagement-checklist.md).
 - `templates/` — reusable [finding](templates/finding.md), [report](templates/report.md)
   and [retest](templates/retest.md) formats.
 - `references/wstg-4.2-mapping.md` — dev WSTG ↔ WSTG 4.2 ID mapping.
+- `tools/validate.py` — structure, link and ID validator; run it after editing any skill.
+
+Do not copy section-wide or methodology guidance back into individual skills. If a point
+applies to more than one test, it belongs in the section overview or in the methodology
+file.
 
 ## 7. House style
 
@@ -82,6 +96,10 @@ not tested.
 - Prefer practical, reproducible steps and realistic examples over theory.
 - Content sourced from OWASP WSTG is the baseline; additional techniques are presented
   as such.
+- Every skill needs a keyword-rich `description` in its frontmatter: name the techniques,
+  tools, headers and symptoms a reader would search for, not just the test title.
+- Remediation must address the root cause and be specific enough to act on. Generic
+  advice ("validate input") is not acceptable.
 
 ## 8. Baseline
 

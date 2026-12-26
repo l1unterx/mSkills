@@ -5,7 +5,7 @@ description: Configuration and Deployment Management — overview and test index
 
 # Configuration and Deployment Management Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/
 
@@ -26,8 +26,51 @@ Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/06-Co
 - [13 Feature Flag Security Bypass](13-feature-flag-security-bypass/SKILL.md) — WSTG-CONF-13
 - [14 Web Cache Poisoning](14-web-cache-poisoning/SKILL.md) — WSTG-CONF-14
 
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- Web/app server, TLS, and platform defaults; admin consoles and management ports.
+- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
+- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
+
+### Prerequisites
+
+- Authorization to probe infrastructure and send non-standard requests/methods.
+- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
+- Confirmation of which hosts are production vs staging.
+
+### Reading responses
+
+- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
+- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
+
+### Verifying a finding
+
+- Reproduce the misconfiguration with a clean request and capture the full response.
+- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
+
+### Common false positives
+
+- A missing header on a redirect or static asset may not be exploitable.
+- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
+
+### Mistakes to avoid
+
+- Enabling or changing server configuration (e.g. methods) during a test.
+- Reporting a missing header without an exploit path or context.
+
+### Tooling
+
+`nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
+
+Always confirm automated results by hand.
+
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

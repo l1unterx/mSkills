@@ -1,27 +1,24 @@
 ---
 name: excessive-data-exposure
-description: "Testing for Excessive Data Exposure (WSTG-APIT-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Compare what the API returns against what the client displays: extra fields, nested and embedded objects, differences across privilege levels, and data filtered only in the UI. Use when a response may carry more than the role should see."
 ---
 
 # Excessive Data Exposure
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify API responses that contain more data than what the client application displays or requires.
 - Detect sensitive fields returned in API responses such as password hashes, authentication tokens, internal object IDs, PII, or infrastructure details.
 - Determine whether the API relies on client-side filtering rather than server-side field selection to control data exposure.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-03 — https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Excessive data exposure occurs when an API returns more information in its responses than the client needs to display or function. This commonly happens when developers implement API endpoints by serializing entire back end objects (such as database models or internal data structures) directly into API responses, relying on the client-side code to filter out sensitive fields before presenting them to the user.
 
@@ -29,27 +26,7 @@ The problem is that API responses are directly accessible to anyone who can make
 
 This vulnerability maps to [OWASP API Security Top 10 API3:2023 Broken Object Property Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/).
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Compare API Responses Against Displayed Data
 
@@ -205,7 +182,7 @@ To test for excessive data exposure in AI and RAG endpoints:
 2. Compare the text displayed in the UI against the full response payload, inspecting fields such as `sources`, `citations`, `context`, `chunks`, or `metadata`.
 3. Look for leaked internal attributes (such as internal file paths, storage bucket URLs, author emails, internal comments, access-control tags, or unredacted record fields) that are returned by the API even when omitted from the rendered answer.
 
-## 8. Automated Testing
+## Automated Testing
 
 - Burp Suite: use the Comparer tool to diff displayed UI content against raw API responses. The Repeater and Intruder tools can be used to systematically test endpoints with different parameters and authentication contexts.
 - ZAP (Zed Attack Proxy): intercept and inspect API responses, use active scan rules to identify information disclosure, and fuzzing capabilities to trigger verbose error responses.
@@ -215,31 +192,7 @@ To test for excessive data exposure in AI and RAG endpoints:
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Implement server-side response filtering: never return raw database objects or full model serializations in API responses. Explicitly define response schemas that include only the fields the client needs for each endpoint and context.
 - Use Data Transfer Objects (DTOs) or serialization allowlists: map internal objects to purpose-specific response objects that contain only permitted fields. Most web frameworks provide mechanisms for this (e.g., serializers in Django REST Framework, JsonView in Spring, or ActiveModel::Serializers in Rails).
@@ -249,20 +202,18 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Disable source maps in production: do not deploy JavaScript source maps to production environments. Configure the build pipeline to exclude `.map` files from production artifacts.
 - Sanitize error responses: return generic error messages in production. Log detailed error information server-side but do not include stack traces, internal paths, or query details in client-facing responses.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Excessive Data Exposure in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-03; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure/
 - [OWASP API Security Top 10: API3:2023 Broken Object Property Level Authorization](https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/)
 - [OWASP ASVS V5: API and Web Service](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/en/0x13-V4-API-and-Web-Service.md)
-- [Insecure Direct Object References (IDOR)](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/04-Insecure_Direct_Object_References/)
+- [Insecure Direct Object References (IDOR)](https://wstg.owasp.org/latest/09-Authorization/04-Insecure_Direct_Object_References/)
 - [OWASP Top 10 for Large Language Model Applications (LLM02: Sensitive Information Disclosure)](https://owasp.org/www-project-top-10-for-large-language-model-applications/)
 - [OWASP AI Agent Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/AI_Agent_Security_Cheat_Sheet.html)
 - [OWASP AI Testing Guide](https://owasp.org/projects/ai-testing-guide)

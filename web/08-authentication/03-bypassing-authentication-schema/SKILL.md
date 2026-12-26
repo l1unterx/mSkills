@@ -1,25 +1,22 @@
 ---
 name: bypassing-authentication-schema
-description: "Testing for Bypassing Authentication Schema (WSTG-ATHN-03; WSTG 4.2 WSTG-ATHN-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Reach authenticated functionality without valid credentials: direct page requests and forced browsing, parameter modification, session ID prediction, SQL injection in login forms, and PHP loose comparison and magic-hash quirks. Use when testing whether the login can simply be stepped around."
 ---
 
 # Bypassing Authentication Schema
 
-> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[08 Authentication](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Ensure that authentication is applied across all services that require it.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ATHN-03 — https://wstg.owasp.org/latest/08-Authentication/03-Bypassing_Authentication_Schema/
 - **WSTG 4.2:** WSTG-ATHN-04 — Testing for Bypassing Authentication Schema
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 In computer security, authentication is the process of attempting to verify the digital identity of the sender of a communication. A common example of such a process is the log on process. Testing the authentication schema means understanding how the authentication process works and using that information to circumvent the authentication mechanism.
 
@@ -33,28 +30,7 @@ Problems related to the authentication schema can be found at different stages o
 - In the development phase errors can include the incorrect implementation of input validation functionality or not following the security best practices for the specific language.
 - In the application deployment phase, there may be issues during the application setup (installation and configuration activities) due to a lack in required technical skills or due to the lack of good documentation.
 
-## 4. Attack Surface
-
-- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
-- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
-- Lockout, throttling and credential-handling logic.
-
-## 5. Prerequisites
-
-- Valid credentials for one or more roles and permission to attempt (limited) brute force.
-- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
-- Agreement on account-lockout risk before any guessing.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 There are several methods of bypassing the authentication schema that is used by a web application:
 
@@ -133,7 +109,7 @@ Pragma: no-cache
 Location: /account
 ```
 
-The same request with the username `admin` returns `401 Unauthorized`. The space after `--` matters: MySQL treats `--` as a comment only when whitespace follows it (`admin'#` works too). See [Testing for SQL Injection](https://wstg.owasp.org/latest/08-Authentication/11-Injection/01-SQL_Injection/) for other payloads and techniques.
+The same request with the username `admin` returns `401 Unauthorized`. The space after `--` matters: MySQL treats `--` as a comment only when whitespace follows it (`admin'#` works too). See [Testing for SQL Injection](https://wstg.owasp.org/latest/11-Injection/01-SQL_Injection/) for other payloads and techniques.
 
 ### PHP Loose Comparison
 
@@ -203,50 +179,28 @@ One possible cause for this issue is character encoding problems between differe
 
 Testing is simple: try and login to an account with a password that is incorrect, but is the same length as a valid one.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [WebGoat](https://owasp.org/www-project-webgoat/)
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
 
 Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling.
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Enforce authentication in a central filter, deny-by-default, so every resource requires an authenticated session unless explicitly made public.
+- Decide authentication from server-side session state alone; never from a parameter, cookie value, or header the client can set.
+- Use the framework's session mechanism rather than custom tokens, and regenerate the identifier at login.
+- Use parameterized queries in the authentication path so the login form cannot be injected.
+- In PHP, compare hashes with `hash_equals` and strict (`===`) comparison to defeat loose-comparison and magic-hash tricks.
 
-## 10. Response Analysis
-
-- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
-- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
-
-## 11. Vulnerability Verification
-
-- Prove authentication with credentials or tokens you should not be able to use.
-- Keep proof minimal: one bypassed login, not a full credential dump.
-
-## 12. False Positives
-
-- A login that 'works' with test creds you were given is not a bypass.
-- Timing differences within network jitter are not a reliable oracle — repeat and average.
-
-## 13. Common Mistakes
-
-- Locking out or disabling real user accounts through aggressive guessing.
-- Testing against production SSO/IdP without explicit scope for the identity provider.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Bypassing Authentication Schema in `<endpoint / parameter>`
 - **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ATHN-03 / WSTG 4.2 WSTG-ATHN-04; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/08-Authentication/03-Bypassing_Authentication_Schema/
 - [Niels Teusink: phpBB 2.0.12 authentication bypass](http://blog.teusink.net/2008/12/classic-bug-phpbb-2012-authentication.html)

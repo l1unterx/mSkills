@@ -5,17 +5,62 @@ description: Business Logic — overview and test index for authorized web appli
 
 # Business Logic Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/14-Business_Logic/
 
-Identifying business logic flaws in a multi-functional dynamic web application requires thinking in unconventional methods. If an application's authentication mechanism is developed with the intention of performing steps 1, 2, 3 in that specific order to authenticate a user. What happens if the user goes from step 1 straight to step 3? In this simplistic example, does the application provide access by failing open; deny access, or just error out with a 500 message?
+## Tests in this section
 
-There are many examples that can be made, but the one constant lesson is "think outside of conventional wisdom". This type of vulnerability cannot be detected by a vulnerability scanner and relies upon the skills and creativity of the penetration tester. In addition, this type of vulnerability is usually one of the hardest to detect, and usually application specific but, at the same time, usually one of the most detrimental to the application, if exploited.
+- [01 Business Logic Data Validation](01-business-logic-data-validation/SKILL.md) — WSTG-BUSL-01
+- [02 Ability to Forge Requests](02-ability-to-forge-requests/SKILL.md) — WSTG-BUSL-02
+- [03 Integrity Checks](03-integrity-checks/SKILL.md) — WSTG-BUSL-03
+- [04 Process Timing](04-process-timing/SKILL.md) — WSTG-BUSL-04
+- [05 Number of Times a Function Can Be Used Limits](05-number-of-times-a-function-can-be-used-limits/SKILL.md) — WSTG-BUSL-05
+- [06 Circumvention of Work Flows](06-circumvention-of-work-flows/SKILL.md) — WSTG-BUSL-06
+- [07 Defenses Against Application Misuse](07-defenses-against-application-misuse/SKILL.md) — WSTG-BUSL-07
+- [08 Upload of Unexpected File Types](08-upload-of-unexpected-file-types/SKILL.md) — WSTG-BUSL-08
+- [09 Upload of Malicious Files](09-upload-of-malicious-files/SKILL.md) — WSTG-BUSL-09
+- [10 Payment Functionality](10-payment-functionality/SKILL.md) — WSTG-BUSL-10
+- [11 Denial of Inventory](11-denial-of-inventory/SKILL.md) — WSTG-BUSL-11
 
-The classification of business logic flaws has been under-studied; although exploitation of business flaws frequently happens in real-world systems, and many applied vulnerability researchers investigate them. The greatest focus is in web applications. There is debate within the community about whether these problems represent particularly new concepts, or if they are variations of well-known principles.
+## Testing notes for this section
 
-Testing of business logic flaws is similar to the test types used by functional testers that focus on logical or finite state testing. These types of tests require that security professionals think a bit differently, develop abuse and misuse cases and use many of the testing techniques embraced by functional testers. Automation of business logic abuse cases is not possible and remains a manual art relying on the skills of the tester and their knowledge of the complete business process and its rules.
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
+- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
+- File uploads and any trust placed in client-side validation.
+
+### Prerequisites
+
+- A working test account and a clear understanding of the intended workflow and rules.
+- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
+
+### Reading responses
+
+- Compare the outcome of the abused flow against the intended business rule, not a technical error.
+- Look for the application accepting states it should reject (negative totals, skipped steps).
+
+### Verifying a finding
+
+- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
+
+### Common false positives
+
+- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
+
+### Mistakes to avoid
+
+- Placing real orders / moving real money; always use test data and confirm it is non-production.
+- Describing the trick without tying it to concrete business impact.
+
+### Tooling
+
+Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing.
+
+Always confirm automated results by hand.
 
 ## Business Limits and Restrictions
 
@@ -95,22 +140,9 @@ To View and Modify HTTP/HTTPS Headers, Post Parameters, and Observe the DOM of t
 
 - [The Decision Model: A Business Logic Framework Linking Business and Technology, By Barbara Von Halle, Larry Goldberg, Published by CRC Press, ISBN1420082817 (2010)](https://isbnsearch.org/isbn/1420082817)
 
-## Tests in this section
-
-- [01 Business Logic Data Validation](01-business-logic-data-validation/SKILL.md) — WSTG-BUSL-01
-- [02 Ability to Forge Requests](02-ability-to-forge-requests/SKILL.md) — WSTG-BUSL-02
-- [03 Integrity Checks](03-integrity-checks/SKILL.md) — WSTG-BUSL-03
-- [04 Process Timing](04-process-timing/SKILL.md) — WSTG-BUSL-04
-- [05 Number of Times a Function Can Be Used Limits](05-number-of-times-a-function-can-be-used-limits/SKILL.md) — WSTG-BUSL-05
-- [06 Circumvention of Work Flows](06-circumvention-of-work-flows/SKILL.md) — WSTG-BUSL-06
-- [07 Defenses Against Application Misuse](07-defenses-against-application-misuse/SKILL.md) — WSTG-BUSL-07
-- [08 Upload of Unexpected File Types](08-upload-of-unexpected-file-types/SKILL.md) — WSTG-BUSL-08
-- [09 Upload of Malicious Files](09-upload-of-malicious-files/SKILL.md) — WSTG-BUSL-09
-- [10 Payment Functionality](10-payment-functionality/SKILL.md) — WSTG-BUSL-10
-- [11 Denial of Inventory](11-denial-of-inventory/SKILL.md) — WSTG-BUSL-11
-
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

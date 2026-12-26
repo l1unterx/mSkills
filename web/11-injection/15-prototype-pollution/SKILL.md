@@ -1,27 +1,24 @@
 ---
 name: prototype-pollution
-description: "Testing for Prototype Pollution (WSTG-INJT-15): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test for prototype pollution via __proto__, constructor and prototype keys in JSON bodies and query strings, on both client and server, then assess which gadget the polluted property reaches. Use for JavaScript and Node.js applications that merge user-supplied objects."
 ---
 
 # Prototype Pollution
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify functions and libraries that recursively merge, clone, or assign user-controlled properties.
 - Determine whether user input can reach and modify `Object.prototype`.
 - Identify gadgets that turn prototype pollution into a concrete impact.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-15 — https://wstg.owasp.org/latest/11-Injection/15-Prototype_Pollution/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 JavaScript is a prototype-based language. Almost every object inherits from `Object.prototype`, and any property that is not found directly on an object is looked up through the prototype chain. Prototype pollution occurs when an application uses attacker-controlled input to set the *keys* of an object during a recursive merge, clone, or path-based assignment, allowing the attacker to reach `Object.prototype` through a special key such as `__proto__`, `constructor`, or `prototype`. Because that prototype is shared by every object in the runtime, the injected property silently becomes visible to unrelated parts of the application.
 
@@ -30,30 +27,9 @@ JavaScript is a prototype-based language. Almost every object inherits from `Obj
 Pollution on its own rarely causes harm directly. Its impact depends on a *gadget*: existing code that later reads a property the attacker managed to plant and then uses it in a sensitive way. The same root cause appears in two contexts:
 
 - Server-side (Node.js): depending on the available gadget, impact ranges from denial of service and bypass of security logic to remote code execution. A well-known example is the Kibana RCE, [CVE-2019-7609](https://nvd.nist.gov/vuln/detail/CVE-2019-7609).
-- Client-side (browser): combined with a suitable gadget it commonly leads to DOM-based [Cross-Site Scripting](https://wstg.owasp.org/latest/11-Injection/15-Client-side/01.1-Reflected_Cross_Site_Scripting/) and can be used to bypass client-side defenses.
+- Client-side (browser): combined with a suitable gadget it commonly leads to DOM-based [Cross-Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.1-Reflected_Cross_Site_Scripting/) and can be used to bypass client-side defenses.
 
-## 4. Attack Surface
-
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
-
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 The following example illustrates the root cause. A naive recursive merge copies every key of an attacker-controlled object into a target:
 
@@ -148,40 +124,14 @@ if (key === "__proto__" || key === "constructor" || key === "prototype") {
 
 Also confirm the versions of any dependencies with known prototype pollution advisories, since many popular utilities have been patched over time. Where source code is available it is straightforward to trace user input from the request parser to these sinks and establish reachability, and to identify gadgets in the application or its dependencies.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [DOM Invader](https://portswigger.net/burp/documentation/desktop/tools/dom-invader) - automated source and gadget discovery for client-side prototype pollution
 - [Burp Suite](https://portswigger.net/burp) - intercepting and crafting JSON payloads for server-side testing
 - [ppmap](https://github.com/kleiton0x00/ppmap) - scanner for client-side prototype pollution
 - [ppfuzz](https://github.com/dwisiswant0/ppfuzz) - prototype pollution fuzzer
 
-Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
+## Remediation
 
 - Sanitize property keys before assignment, explicitly rejecting `__proto__`, `constructor`, and `prototype`.
 - Use objects without a prototype for map-like data, for example `Object.create(null)`, or use the `Map` data structure instead of plain objects.
@@ -190,15 +140,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Prefer well-maintained merge and clone utilities, and keep all dependencies updated to versions that mitigate prototype pollution.
 - On Node.js, the `--disable-proto=delete` runtime flag removes the `__proto__` accessor as a defense-in-depth measure.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Prototype Pollution in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-15; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/15-Prototype_Pollution/
 - [PortSwigger: Prototype Pollution](https://portswigger.net/web-security/prototype-pollution)

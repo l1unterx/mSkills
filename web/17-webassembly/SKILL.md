@@ -5,9 +5,51 @@ description: WebAssembly Testing — overview and test index for authorized web 
 
 # WebAssembly Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/17-WebAssembly_Testing/
+
+## Tests in this section
+
+- [01 WebAssembly Reconnaissance](01-webassembly-reconnaissance/SKILL.md) — WSTG-WASM-01
+- [02 WebAssembly Static Analysis](02-webassembly-static-analysis/SKILL.md) — WSTG-WASM-02
+- [03 WebAssembly Dynamic Analysis](03-webassembly-dynamic-analysis/SKILL.md) — WSTG-WASM-03
+- [04 WebAssembly Memory Corruption](04-webassembly-memory-corruption/SKILL.md) — WSTG-WASM-04
+- [05 WebAssembly Host Boundary and WASI Misconfigurations](05-webassembly-host-boundary-and-wasi-misconfigurations/SKILL.md) — WSTG-WASM-05
+- [06 WebAssembly Resource Exhaustion and Concurrency](06-webassembly-resource-exhaustion-and-concurrency/SKILL.md) — WSTG-WASM-06
+
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
+- Memory handling, host-exposed capabilities, and resource/concurrency limits.
+
+### Prerequisites
+
+- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
+- The module(s) retrieved from the target and authorization for dynamic analysis.
+
+### Reading responses
+
+- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
+- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
+
+### Verifying a finding
+
+- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
+
+### Common false positives
+
+- Obfuscated or large modules are not vulnerabilities by themselves.
+- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
+
+### Mistakes to avoid
+
+- Analyzing only static WAT without confirming runtime behavior.
+- Running untrusted modules outside an isolated environment.
 
 ## WebAssembly Introduction
 
@@ -77,17 +119,9 @@ Consequently, classic memory corruption vulnerabilities (Buffer Overflows, Use-A
 - [WebAssembly System Interface (WASI)](https://wasi.dev/)
 - [MDN Web Docs: WebAssembly Concepts](https://developer.mozilla.org/en-US/docs/WebAssembly/Guides/Concepts)
 
-## Tests in this section
-
-- [01 WebAssembly Reconnaissance](01-webassembly-reconnaissance/SKILL.md) — WSTG-WASM-01
-- [02 WebAssembly Static Analysis](02-webassembly-static-analysis/SKILL.md) — WSTG-WASM-02
-- [03 WebAssembly Dynamic Analysis](03-webassembly-dynamic-analysis/SKILL.md) — WSTG-WASM-03
-- [04 WebAssembly Memory Corruption](04-webassembly-memory-corruption/SKILL.md) — WSTG-WASM-04
-- [05 WebAssembly Host Boundary and WASI Misconfigurations](05-webassembly-host-boundary-and-wasi-misconfigurations/SKILL.md) — WSTG-WASM-05
-- [06 WebAssembly Resource Exhaustion and Concurrency](06-webassembly-resource-exhaustion-and-concurrency/SKILL.md) — WSTG-WASM-06
-
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

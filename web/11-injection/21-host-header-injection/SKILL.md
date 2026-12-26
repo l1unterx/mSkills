@@ -1,26 +1,23 @@
 ---
 name: host-header-injection
-description: "Testing for Host Header Injection (WSTG-INJT-21; WSTG 4.2 WSTG-INPV-17): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test trust placed in the Host and X-Forwarded-Host headers: cache poisoning, password-reset link poisoning, routing to private virtual hosts, and absolute-URL generation from an attacker-controlled host. Use when the application builds links or routes from the request host."
 ---
 
 # Host Header Injection
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Assess if the Host header is being parsed dynamically in the application.
 - Bypass security controls that rely on the header.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-21 — https://wstg.owasp.org/latest/11-Injection/21-Host_Header_Injection/
 - **WSTG 4.2:** WSTG-INPV-17 — Testing for Host Header Injection
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 A web server commonly hosts several web applications on the same IP address, referring to each application via the virtual host. In an incoming HTTP request, web servers often dispatch the request to the target virtual host based on the value supplied in the Host header. Without proper validation of the header value, the attacker can supply invalid input to cause the web server to:
 
@@ -30,28 +27,13 @@ A web server commonly hosts several web applications on the same IP address, ref
 - Manipulate password reset functionality.
 - Allow access to virtual hosts that were not intended to be externally accessible.
 
-## 4. Attack Surface
+## Attack Surface
 
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
+- The `Host` header and its forwarding relatives: `X-Forwarded-Host`, `X-Host`, `X-Forwarded-Server`, `Forwarded`.
+- Features that build absolute URLs: password reset and email verification links, redirects, canonical tags, and asset URLs.
+- Virtual-host routing and the server's default vhost, plus any cache sitting in front of it.
 
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Initial testing is as simple as supplying another domain (i.e. `attacker.com`) into the Host header field. It is how the web server processes the header value that dictates the impact. The attack is valid when the web server processes the input to send the request to an attacker-controlled host that resides at the supplied domain, and not to an internal virtual host that resides on the web server.
 
@@ -156,52 +138,27 @@ Host: intranet.example.org
 
 This could also be achieved by adding an entry for `intranet.example.org` to your hosts file with the public IP address of `www.example.org`, or by overriding DNS resolution in your testing tool.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Burp Suite](https://portswigger.net/burp) and [ZAP](https://www.zaproxy.org/), to send requests with altered `Host`, `X-Forwarded-Host`, and absolute-URL request lines
 - [Param Miner](https://github.com/PortSwigger/param-miner), a Burp Suite extension that guesses unkeyed headers such as `X-Forwarded-Host`
 - [Collaborator Everywhere](https://github.com/PortSwigger/collaborator-everywhere), a Burp Suite extension that adds out-of-band payloads to headers to reveal servers that fetch them
 - [ffuf](https://github.com/ffuf/ffuf), to discover virtual hosts by fuzzing the `Host` header
 
-Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
+## Remediation
 
-## 9. Practical Examples
+- Do not build absolute URLs — password-reset links in particular — from the request `Host` or `X-Forwarded-Host`. Use a configured canonical hostname.
+- Validate `Host` against an allowlist of expected names at the edge, and return a fixed error for anything else.
+- Configure an explicit default virtual host that does not serve the application, so an unknown `Host` cannot reach private vhosts.
+- Make `Host` part of the cache key, or strip untrusted forwarding headers before caching.
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Host Header Injection in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-21 / WSTG 4.2 WSTG-INPV-17; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/21-Host_Header_Injection/
 - [What is a Host Header Attack?](https://www.acunetix.com/blog/articles/automated-detection-of-host-header-attacks/)

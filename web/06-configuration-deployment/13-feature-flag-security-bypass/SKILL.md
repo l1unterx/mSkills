@@ -1,13 +1,13 @@
 ---
 name: feature-flag-security-bypass
-description: "Testing for Feature Flag Security Bypass (WSTG-CONF-13): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test whether security-relevant feature flags can be flipped by the client: flags exposed in JavaScript bundles or API responses, local manipulation of flag state, and whether the back end re-authorizes independently of the flag. Use when functionality is gated by a flag rather than by a permission."
 ---
 
 # Feature Flag Security Bypass
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify feature flags and kill-switches that control security-relevant functionality.
 - Determine whether feature flag states can be manipulated by an unauthorized client, and verify that back-end security controls remain enforced independently of client-side flag state.
@@ -15,15 +15,12 @@ description: "Testing for Feature Flag Security Bypass (WSTG-CONF-13): attack su
 - Evaluate fail-safe behavior when the feature flag service is unavailable.
 - Identify sensitive information exposed through feature flag configurations, and stale flags that may expose deprecated or unpatched code paths.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-13 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/13-Feature_Flag_Security_Bypass/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Feature flags are commonly used to control application functionality and enable progressive delivery. They allow features to be enabled, disabled, or gradually rolled out without a full application deployment. Modern applications increasingly use feature flags and kill-switches to gate security-relevant functionality such as authentication, authorization, fraud detection, rate limiting, and risk controls, whether implemented through feature flag services (LaunchDarkly, Split, Flagsmith, ConfigCat) or custom solutions.
 
@@ -33,28 +30,7 @@ A common failure pattern occurs when a kill-switch disables enforcement logic bu
 
 This test evaluates whether security controls remain consistently enforced across all feature flag states, including enablement, disablement, rollback, partial rollout, canary deployment, and feature-flag-service failure.
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Feature flag testing can be performed as black-box testing, inferring flag-gated behavior through response diffing across rollout stages, replaying captured requests, and timing analysis; or as gray-box testing, where the tester has visibility into the flag management system and can directly toggle states to assess enforcement consistency. Where possible, combine both approaches: black-box testing confirms what an external attacker can actually exploit, while gray-box testing confirms whether the back end enforces controls independently of the flag state itself.
 
@@ -134,7 +110,7 @@ Review any flag configuration retrievable by the client (via API response, JS bu
 
 Search the codebase (where accessible) or ask for a list of flags no longer actively toggled. Stale flags that gate now-unused code paths can still be reachable and may reference logic that has not received subsequent security patches. Confirm whether such paths are still reachable in the running application and, if so, whether they are still enforced correctly.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Burp Suite](https://portswigger.net/burp)
 - [ZAP](https://www.zaproxy.org/)
@@ -143,31 +119,7 @@ Search the codebase (where accessible) or ask for a list of flags no longer acti
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
+## Remediation
 
 - Enforce all security-relevant authorization checks on the back end, independent of any client-supplied or client-visible flag state.
 - Ensure kill-switches remove trust in any parameter, token, or session claim that was only valid because the associated control was active.
@@ -177,15 +129,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Periodically audit and remove stale flags, along with the code paths they gate, once a rollout is complete.
 - Apply consistent flag evaluation across all services and instances handling a given request.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Feature Flag Security Bypass in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-13; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/13-Feature_Flag_Security_Bypass/
 - [Feature Toggles (aka Feature Flags) - Martin Fowler](https://martinfowler.com/articles/feature-toggles.html)

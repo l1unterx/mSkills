@@ -1,50 +1,27 @@
 ---
 name: user-registration-process
-description: "Testing for User Registration Process (WSTG-IDNT-02; WSTG 4.2 WSTG-IDNT-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test how accounts come into existence: self-registration controls, invitation flows and tokens, invitation permissions and cross-tenant invitations, binding to the invited address, revocation and invitation abuse. Use when assessing sign-up and onboarding."
 ---
 
 # User Registration Process
 
-> Part of **[07 Identity Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[07 Identity Management](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Verify that the identity requirements for user registration are aligned with business and security requirements.
 - Validate the registration process.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-IDNT-02 — https://wstg.owasp.org/latest/07-Identity_Management/02-User_Registration_Process/
 - **WSTG 4.2:** WSTG-IDNT-02 — Test User Registration Process
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Some websites offer a user registration process that automates (or semi-automates) the provisioning of system access to users. The identity requirements for access vary from positive identification to none at all, depending on the security requirements of the system. Many public applications completely automate the registration and provisioning process because the size of the user base makes it impossible to manage manually. However, many corporate applications will provision users manually, so this test case may not apply.
 
-## 4. Attack Surface
-
-- Registration, invitation and provisioning flows; role and group assignment.
-- Username/email enumeration via login, registration, reset and verification responses.
-- Self-service account creation and any difference between user tiers.
-
-## 5. Prerequisites
-
-- At least one test account (ideally one per role) and authorization to create accounts.
-- A proxy to compare responses; a word/email list for enumeration where permitted.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Verify that the identity requirements for user registration are aligned with business and security requirements:
 
@@ -168,37 +145,13 @@ Test whether an attacker can send excessive invitations or hide their source:
 
 Any user-controlled text in an invitation must be encoded or sanitized before it enters an HTML message, plain-text message or email header.
 
-## 8. Automated Testing
+## Automated Testing
 
 An HTTP proxy can be a useful tool to test this control.
 
 Supporting tools for this area: Burp Intruder/Repeater for response diffing; `ffuf` for username lists where authorized.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Compare responses and timing for valid vs invalid identities — small differences reveal enumeration.
-- Watch for role data in responses that the client should not control.
-
-## 11. Vulnerability Verification
-
-- Demonstrate the oracle with a known-valid and known-invalid identity side by side.
-- For provisioning flaws, show an account reaching a state or role it should not.
-
-## 12. False Positives
-
-- Generic 'if the account exists we sent an email' responses are the secure behavior, not a finding.
-- Rate-limited or CAPTCHA-protected flows may only be partially enumerable.
-
-## 13. Common Mistakes
-
-- Creating excessive real accounts or triggering mass emails to real users.
-- Confusing a verbose error in staging with production behavior.
-
-## 14. Remediation
+## Remediation
 
 Implement identification and verification requirements that correspond to the security requirements of the information the credentials protect.
 
@@ -210,15 +163,13 @@ Implement identification and verification requirements that correspond to the se
 - Apply rate limits to invitation creation and delivery, and remove or encode user-controlled content before placing it in emails or headers.
 - Require verification of the invited address before granting account or domain-based trust, as described in [Email Address Verification](https://wstg.owasp.org/latest/07-Identity_Management/05-Email_Address_Verification/).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** User Registration Process in `<endpoint / parameter>`
 - **Severity:** Account enumeration Low-Medium; provisioning/role flaws Medium-High depending on access gained.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-IDNT-02 / WSTG 4.2 WSTG-IDNT-02; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/07-Identity_Management/02-User_Registration_Process/
 - [User Registration Design](https://mashable.com/2011/06/09/user-registration-design/)
@@ -227,4 +178,4 @@ Implement identification and verification requirements that correspond to the se
 
 - [Email Address Verification](https://wstg.owasp.org/latest/07-Identity_Management/05-Email_Address_Verification/)
 - [Account Provisioning Process](https://wstg.owasp.org/latest/07-Identity_Management/03-Account_Provisioning_Process/)
-- [Broken Object Level Authorization](https://wstg.owasp.org/latest/07-Identity_Management/16-API_Testing/02-Broken_Object_Level_Authorization/)
+- [Broken Object Level Authorization](https://wstg.owasp.org/latest/16-API_Testing/02-Broken_Object_Level_Authorization/)

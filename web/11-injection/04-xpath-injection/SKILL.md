@@ -1,25 +1,22 @@
 ---
 name: xpath-injection
-description: "Testing for XPath Injection (WSTG-INJT-04; WSTG 4.2 WSTG-INPV-09): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Inject into XPath queries over XML data stores, including authentication bypass with ' or '1'='1 and blind XPath extraction node by node. Use when the application queries XML rather than SQL."
 ---
 
 # XPath Injection
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify XPATH injection points.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-04 — https://wstg.owasp.org/latest/11-Injection/04-XPath_Injection/
 - **WSTG 4.2:** WSTG-INPV-09 — Testing for XPath Injection
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 XPath is a language that has been designed and developed primarily to address parts of an XML document. XPath injection testing checks if it is possible to inject XPath syntax into a request interpreted by the application, allowing an attacker to execute user-controlled XPath queries. When successfully exploited, this vulnerability may allow an attacker to bypass authentication mechanisms or access information without proper authorization.
 
@@ -29,28 +26,7 @@ Since, from a conceptual point of view, XPath is very similar to SQL in its purp
 
 The examples in this chapter use XPath 1.0, which is still what many built-in XML libraries implement. Some applications use processors that implement XPath 2.0 or later (for example Saxon), which add functions such as `matches()` (regular expressions) and `doc()` (document access). Where the processor version can be identified, test for these additional functions, as they can widen what an injection can extract or reach. See the [XPath 3.1 specification](https://www.w3.org/TR/xpath-31/).
 
-## 4. Attack Surface
-
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
-
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 The [XPath attack pattern was first published by Amit Klein](https://dl.packetstormsecurity.net/papers/bypass/Blind_XPath_Injection_20040518.pdf) and is very similar to the usual SQL Injection. In order to get a first grasp of the problem, imagine a login page that manages the authentication to an application in which the user must enter their username and password. Assume that the database is represented by the following XML file:
 
@@ -94,47 +70,20 @@ As in a common SQL Injection attack, this creates a query that always evaluates 
 
 If there is no knowledge about the XML data internal details and if the application does not provide useful error messages that help reconstruct its internal logic, it is possible to perform a [Blind XPath Injection](https://owasp.org/www-community/attacks/Blind_XPath_Injection) attack, whose goal is to reconstruct the whole data structure. The technique is similar to inference based SQL Injection, as the approach is to inject code that creates a query that returns one bit of information. [Blind XPath Injection](https://owasp.org/www-community/attacks/Blind_XPath_Injection) is explained in more detail by Amit Klein in the referenced paper.
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation. Always confirm automated results manually.
+- Use parameterized XPath (variable binding through `XPathExpression` or an equivalent) rather than concatenating input into the expression.
+- Escape quotes and XPath metacharacters when parameterization is unavailable, and validate values against an allowlist.
+- Do not authenticate by matching a node built from raw input; look up the user, then verify the credential separately.
+- Return uniform errors so blind extraction gains no oracle.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** XPath Injection in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-04 / WSTG 4.2 WSTG-INPV-09; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/04-XPath_Injection/
 ### Whitepapers

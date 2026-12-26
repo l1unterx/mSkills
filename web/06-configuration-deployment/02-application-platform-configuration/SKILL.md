@@ -1,28 +1,25 @@
 ---
 name: application-platform-configuration
-description: "Testing for Application Platform Configuration (WSTG-CONF-02; WSTG 4.2 WSTG-CONF-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Find platform-level exposure: sample and default files and directories, debug endpoints and debug modes, verbose logging, container images, serverless runtimes and framework defaults left enabled in production. Use when auditing how the application is deployed and configured."
 ---
 
 # Application Platform Configuration
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Ensure that default, sample, and known files have been removed from the deployed platform, container image, or serverless package.
 - Validate that no debugging code, debug endpoints, debug modes, or unused modules/dependencies are left enabled in production environments.
 - Review the logging mechanisms set in place for the application, including what sensitive data may be captured and who/what can access or retain it.
 - Confirm framework-, container-, and serverless-specific production hardening settings are applied rather than left at insecure defaults.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-02 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/02-Application_Platform_Configuration/
 - **WSTG 4.2:** WSTG-CONF-02 — Test Application Platform Configuration
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Proper configuration of the single elements that make up an application architecture is important in order to prevent mistakes that might compromise the security of the whole architecture.
 
@@ -30,28 +27,7 @@ Reviewing and testing configurations are critical tasks in creating and maintain
 
 While the typical web and application server installation will contain a lot of functionality (like application examples, documentation, test pages), what is not essential should be removed before deployment to avoid post-install exploitation.
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing
 
@@ -172,47 +148,21 @@ For each framework in scope:
 - Verify the effective runtime configuration, not just the source configuration file: an environment variable, command-line flag, or orchestration-layer override (container env, Kubernetes ConfigMap/Secret, PaaS dashboard setting) can change the value actually in effect at runtime even when the checked-in file looks correct. Confirm via the running application's behavior (e.g. does it emit a debug page on error? does it expose the endpoint?) wherever feasible, rather than only via static file review.
 - Do not infer that one correct setting implies the framework is otherwise hardened; unrelated settings from the same checklist can still be missing.
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods). Always confirm automated results manually.
+- Ship a hardened baseline: debug modes off, stack traces suppressed, sample files, default apps and unused handlers removed.
+- Keep configuration in version control and deploy it immutably, so production cannot drift from the reviewed state.
+- Remove development and debug endpoints from production builds rather than protecting them with a flag.
+- Store secrets in a secret manager, not in configuration files or images, and rotate them.
+- Log to a central system with integrity protection, and make sure logs do not capture credentials or full tokens.
 
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Application Platform Configuration in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-02 / WSTG 4.2 WSTG-CONF-02; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/02-Application_Platform_Configuration/
 - Apache

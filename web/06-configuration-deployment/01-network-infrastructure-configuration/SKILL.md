@@ -1,31 +1,28 @@
 ---
 name: network-infrastructure-configuration
-description: "Testing for Network Infrastructure Configuration (WSTG-CONF-01; WSTG 4.2 WSTG-CONF-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Review the infrastructure serving the application for known server vulnerabilities, exposed administrative tools and management ports, and cloud or container network misconfiguration, using nmap and nuclei. Use when assessing the platform rather than the application code."
 ---
 
 # Network Infrastructure Configuration
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review the applications' configurations set across the network and validate that they are not vulnerable.
 - Validate that used frameworks and systems are secure and not susceptible to known vulnerabilities due to unmaintained software or default settings and credentials.
 - Where the infrastructure is cloud-hosted or containerized, review network isolation controls (security groups/NSGs, VPC/subnet layout, load balancer/CDN configuration, service mesh policies, Kubernetes `NetworkPolicy`) for unintended exposure or overly permissive rules.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-01 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/01-Network_Infrastructure_Configuration/
 - **WSTG 4.2:** WSTG-CONF-01 — Test Network Infrastructure Configuration
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 A web application's infrastructure - web/application servers, databases, authentication servers, load balancers/CDNs, and (in modern deployments) cloud network controls and container/orchestration layers - is only as secure as its weakest, most poorly configured element. A single unreviewed or vulnerable component can compromise the application itself, even if the application's own code is sound; for example, a web server flaw disclosing source code hands an attacker information to attack the application directly.
 
-After mapping the infrastructure (see [Map Application Architecture](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-Information_Gathering/09-Map_Application_Architecture/)), testing should:
+After mapping the infrastructure (see [Map Application Architecture](https://wstg.owasp.org/latest/05-Information_Gathering/09-Map_Application_Architecture/)), testing should:
 
 - Identify every element and how it affects the application's security.
 - Review each element for known vulnerabilities.
@@ -33,28 +30,7 @@ After mapping the infrastructure (see [Map Application Architecture](https://wst
 - Review authentication systems for manipulation by external users.
 - Maintain and check against a change-controlled list of ports required by the application.
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Known Server Vulnerabilities
 
@@ -102,7 +78,7 @@ After mapping the administrative interfaces used to manage different parts of th
 
 Some companies choose not to manage all aspects of their web server applications and may delegate content management to other parties. This external company might provide only certain parts of the content (such as news updates or promotions), or it might completely manage the web server (including content and code). It is common to find administrative interfaces available from the internet in these situations, since using the internet is cheaper than providing a dedicated line that will connect the external company to the application infrastructure through a management-only interface. In such situations, it's crucial to test whether the administrative interfaces are vulnerable to attacks.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [nmap](https://nmap.org/) - network/port scanning and service fingerprinting.
 - [ScoutSuite](https://github.com/nccgroup/ScoutSuite) - multi-cloud (AWS/Azure/GCP) security configuration auditing, including security groups/NSGs and network exposure.
@@ -113,43 +89,21 @@ Some companies choose not to manage all aspects of their web server applications
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
+## Remediation
 
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+- Patch server, platform and dependency versions on a defined cycle, and track them in an inventory with an owner per asset.
+- Expose only the ports and services the application requires; place management interfaces on a separate network or behind a VPN.
+- Harden cloud and container network policy to deny by default, and segment east-west traffic between services.
+- Remove administrative tools and agents that are not in use, and authenticate those that remain.
+- Monitor the external attack surface continuously, not only at assessment time.
 
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Network Infrastructure Configuration in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-01 / WSTG 4.2 WSTG-CONF-01; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/01-Network_Infrastructure_Configuration/
 - [NIST National Vulnerability Database (NVD)](https://nvd.nist.gov/)

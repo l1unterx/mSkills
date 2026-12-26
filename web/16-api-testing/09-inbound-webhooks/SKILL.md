@@ -1,28 +1,25 @@
 ---
 name: inbound-webhooks
-description: "Testing for Inbound Webhooks (WSTG-APIT-09): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test webhook receivers: inventory endpoints, sender authentication and signature verification, tenant and object binding, replay protection and idempotency, and lifecycle and management controls. Use when third parties POST events into the application."
 ---
 
 # Inbound Webhooks
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Determine whether inbound webhook endpoints authenticate the sender.
 - Verify tenant, project, and object binding so a valid event for one customer cannot affect another.
 - Verify replay and duplicate-delivery handling.
 - Verify that revoked integrations stop accepting events and remain manageable only by authorized principals.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-09 — https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Inbound webhooks are HTTP callbacks that an external system sends to the application when an event occurs: payment captured, incident opened, repository updated, identity provider event, and similar notifications. The application trusts those requests to create incidents, update orders, provision accounts, or unlock workflows.
 
@@ -30,27 +27,7 @@ Unlike ordinary API authentication, the caller is not an end user. The applicati
 
 This test covers inbound authenticity, authorization, replay, and lifecycle. Outbound webhook URL handling and SSRF belong with Server-Side Request Forgery testing and must not be duplicated here.
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Use only tester-owned integrations and synthetic events. Do not send forged events against another customer's tenant.
 
@@ -85,7 +62,7 @@ Secure behavior accepts the event only for the tenant whose credential signed it
 2. Send two events with the same event ID or delivery ID and different payloads.
 3. Concurrently deliver the same event twice.
 
-The application should acknowledge an exact duplicate without applying the side effect twice. An event that reuses an event ID or delivery ID with a different payload must not be treated as an ordinary duplicate: the application should reject or flag it (for example with a `409` or `422` response and an alert) and must not apply the new payload. State-changing handlers need an idempotency key derived from the vendor event ID or a signed delivery ID, and the idempotency record should bind that key to the original event identity and a hash of its payload. Payment-oriented callback replay and flooding are also covered under [Payment Functionality](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/10-Payment_Functionality/); keep the two procedures consistent.
+The application should acknowledge an exact duplicate without applying the side effect twice. An event that reuses an event ID or delivery ID with a different payload must not be treated as an ordinary duplicate: the application should reject or flag it (for example with a `409` or `422` response and an alert) and must not apply the new payload. State-changing handlers need an idempotency key derived from the vendor event ID or a signed delivery ID, and the idempotency record should bind that key to the original event identity and a hash of its payload. Payment-oriented callback replay and flooding are also covered under [Payment Functionality](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/); keep the two procedures consistent.
 
 ### Lifecycle and Management
 
@@ -94,7 +71,7 @@ The application should acknowledge an exact duplicate without applying the side 
 3. As a low-privilege user, attempt to list, edit, or delete another team's webhook configuration. Apply [API Broken Object Level Authorization](https://wstg.owasp.org/latest/16-API_Testing/02-Broken_Object_Level_Authorization/) and [API Broken Function Level Authorization](https://wstg.owasp.org/latest/16-API_Testing/04-Broken_Function_Level_Authorization/).
 4. Confirm disabled hooks do not remain active while disappearing from the management UI.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Zed Attack Proxy](https://www.zaproxy.org)
 - [Burp Suite](https://portswigger.net/burp)
@@ -104,31 +81,7 @@ The application should acknowledge an exact duplicate without applying the side 
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Authenticate every inbound webhook with a per-tenant secret, HMAC over the raw body and relevant headers, or mutual TLS.
 - Compare signatures with a constant-time function.
@@ -138,15 +91,13 @@ No standalone examples; apply the payloads/requests from Manual Testing to the s
 - Make handlers idempotent, and bind each idempotency record to the original event identity and payload so that a reused ID with a different payload is rejected or flagged.
 - On uninstall, secret rotation, or permission removal, immediately invalidate verification material and stop processing.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Inbound Webhooks in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-09; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/09-Inbound_Webhooks/
 - [Standard Webhooks](https://www.standardwebhooks.com/)
@@ -158,6 +109,6 @@ No standalone examples; apply the payloads/requests from Manual Testing to the s
 
 - [API Broken Object Level Authorization](https://wstg.owasp.org/latest/16-API_Testing/02-Broken_Object_Level_Authorization/)
 - [API Broken Function Level Authorization](https://wstg.owasp.org/latest/16-API_Testing/04-Broken_Function_Level_Authorization/)
-- [Payment Functionality](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/10-Payment_Functionality/)
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/23-Server-Side_Request_Forgery/)
-- [Weak Transport Layer Security](https://wstg.owasp.org/latest/16-API_Testing/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/)
+- [Payment Functionality](https://wstg.owasp.org/latest/14-Business_Logic/10-Payment_Functionality/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
+- [Weak Transport Layer Security](https://wstg.owasp.org/latest/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/)

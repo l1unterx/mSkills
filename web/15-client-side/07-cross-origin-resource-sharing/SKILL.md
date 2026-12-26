@@ -1,26 +1,23 @@
 ---
 name: cross-origin-resource-sharing
-description: "Testing for Cross Origin Resource Sharing (WSTG-CLNT-07; WSTG 4.2 WSTG-CLNT-07): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test CORS configuration: reflected Access-Control-Allow-Origin, acceptance of null, trailing-domain and subdomain matching flaws, Access-Control-Allow-Credentials combined with a permissive origin, and preflight handling. Use when an API is read cross-origin."
 ---
 
 # Cross Origin Resource Sharing
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify endpoints that implement CORS.
 - Ensure that the CORS configuration is secure or harmless.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-07 — https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/
 - **WSTG 4.2:** WSTG-CLNT-07 — Testing Cross Origin Resource Sharing
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 [Cross Origin Resource Sharing](https://en.wikipedia.org/wiki/Cross-origin_resource_sharing) (CORS) is a mechanism that enables a web browser to perform cross-domain requests using APIs such as `fetch()` and `XMLHttpRequest` (XHR) in a controlled manner. In the past, XHR only allowed requests to be sent within the same origin as it was restricted by the [Same Origin Policy](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Same-origin_policy) (SOP).
 
@@ -63,27 +60,7 @@ There are other headers involved like `Access-Control-Max-Age` that determines t
 
 To review CORS headers, refer to the [CORS MDN document](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS#the_http_response_headers).
 
-## 4. Attack Surface
-
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
-
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 A tool such as [ZAP](https://www.zaproxy.org) can enable testers to intercept HTTP headers, which can reveal how CORS is used. Testers should pay particular attention to the `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials` response headers to learn which origins are allowed to read the response. Sending the same request with different `Origin` values, such as an attacker-controlled origin or `null`, shows whether the server reflects the value it receives. If it does, check that the response also lists `Origin` in its `Vary` header (for example, `Vary: Origin`). Without it, a shared or browser cache can store a response that allows one origin and serve it to requests from another ([Fetch Standard: CORS protocol and HTTP caches](https://fetch.spec.whatwg.org/#cors-protocol-and-http-caches)). Also, in some cases, manual inspection of the JavaScript is needed to determine whether the code is vulnerable to code injection due to improper handling of user supplied input.
 
@@ -267,47 +244,21 @@ Content-Type: text/html
 Injected Content from attacker.bar <img src="#" onerror="alert('Domain: '+document.domain)">
 ```
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages. Always confirm automated results manually.
+- Return a single, explicitly allowlisted origin in `Access-Control-Allow-Origin`. Never reflect the request `Origin`, and never pair `*` or a reflected origin with `Access-Control-Allow-Credentials: true`.
+- Reject the `null` origin; it is reachable from sandboxed iframes and local files.
+- Match origins exactly — not by `startsWith` or `endsWith`, which accept `evil-example.com` and `example.com.evil.net`.
+- Keep `Access-Control-Allow-Methods` and `-Headers` minimal, and add `Vary: Origin` so caches do not serve one origin's response to another.
+- Do not treat CORS as access control: authorize the request as well.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Cross Origin Resource Sharing in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-07 / WSTG 4.2 WSTG-CLNT-07; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/
 - [OWASP HTML5 Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html#cross-origin-resource-sharing)

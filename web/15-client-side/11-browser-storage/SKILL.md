@@ -1,26 +1,23 @@
 ---
 name: browser-storage
-description: "Testing for Browser Storage (WSTG-CLNT-11; WSTG 4.2 WSTG-CLNT-12): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Review what the application leaves in the browser: localStorage, sessionStorage, IndexedDB, cookies and the global window object, looking for tokens, PII and authorization decisions stored client-side. Use when assessing data at rest in the browser."
 ---
 
 # Browser Storage
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Determine whether the site is storing sensitive data in client-side storage.
 - The code handling of the storage objects should be examined for possibilities of injection attacks, such as utilizing unvalidated input or vulnerable libraries.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-11 — https://wstg.owasp.org/latest/15-Client-side/11-Browser_Storage/
 - **WSTG 4.2:** WSTG-CLNT-12 — Testing Browser Storage
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Browsers provide the following client-side storage mechanisms for developers to store and retrieve data:
 
@@ -31,29 +28,9 @@ Browsers provide the following client-side storage mechanisms for developers to 
 
 These storage mechanisms can be viewed and edited using the browser's developer tools, such as [Google Chrome DevTools](https://developer.chrome.com/docs/devtools/storage/localstorage) or [Firefox's Storage Inspector](https://firefox-source-docs.mozilla.org/devtools-user/storage_inspector/index.html).
 
-> Note: While cache is also a form of storage it is covered in a [separate section](https://wstg.owasp.org/latest/15-Client-side/08-Authentication/05-Browser_Cache_Weaknesses/) covering its own peculiarities and concerns.
+> Note: While cache is also a form of storage it is covered in a [separate section](https://wstg.owasp.org/latest/08-Authentication/05-Browser_Cache_Weaknesses/) covering its own peculiarities and concerns.
 
-## 4. Attack Surface
-
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
-
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### LocalStorage
 
@@ -139,7 +116,7 @@ indexedDB.databases().then(dbs => dbs.forEach(db => dumpIndexedDB(db.name)));
 
 Cookies are a key-value storage mechanism that is primarily used for session management but web developers can still use it to store arbitrary string data.
 
-Cookies are covered extensively in the [testing for Cookies attributes](https://wstg.owasp.org/latest/15-Client-side/10-Session_Management/02-Cookies_Attributes/) scenario.
+Cookies are covered extensively in the [testing for Cookies attributes](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/) scenario.
 
 #### List All Cookies
 
@@ -214,47 +191,17 @@ In addition to enumerating storage entries, testers should:
 
 Following the identification of any of the above attack vectors, an attack chain can be formed with different types of client-side attacks, such as [DOM based XSS](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/) attacks.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
+## Remediation
 
 Applications should be storing sensitive data on the server-side, and not on the client-side, in a secured manner following best practices.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Browser Storage in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-11 / WSTG 4.2 WSTG-CLNT-12; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/11-Browser_Storage/
 - [LocalStorage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage)

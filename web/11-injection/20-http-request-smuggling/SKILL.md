@@ -1,13 +1,13 @@
 ---
 name: http-request-smuggling
-description: "Testing for HTTP Request Smuggling (WSTG-INJT-20): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test front-end/back-end request desynchronization: CL.TE, TE.CL and obfuscated TE.TE, HTTP/2 to HTTP/1.1 downgrade, H2C upgrade smuggling, CL.0 on endpoints that ignore the body, client-side desync, and back-end queue poisoning. Use when a proxy, CDN or load balancer fronts the application."
 ---
 
 # HTTP Request Smuggling
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify request boundary inconsistencies between front-end and back-end components
 - Detect classic CL/TE desynchronization vulnerabilities
@@ -16,15 +16,12 @@ description: "Testing for HTTP Request Smuggling (WSTG-INJT-20): attack surface,
 - Identify endpoints that ignore the request body (CL.0) and whether a browser can be made to desynchronize its own connection
 - Confirm back-end request queue poisoning
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-20 — https://wstg.owasp.org/latest/11-Injection/20-HTTP_Request_Smuggling/
 - **WSTG 4.2:** WSTG-INPV-15 (4.2 *HTTP Splitting Smuggling*)
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 HTTP Request Smuggling is a class of vulnerabilities caused by inconsistencies in how HTTP requests are parsed by front-end and back-end components. When intermediaries such as reverse proxies, load balancers, or API gateways interpret request boundaries differently from back-end servers, attackers may inject or "smuggle" hidden requests that are processed out of sequence.
 
@@ -42,28 +39,14 @@ In modern architectures, additional desynchronization vectors emerge from:
 
 These behaviors can lead to persistent desynchronization, cache poisoning, credential hijacking, and access control bypass.
 
-## 4. Attack Surface
+## Attack Surface
 
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
+- The chain in front of the application: CDN, reverse proxy, load balancer, API gateway, and any TLS-terminating hop.
+- Every point where one parser hands a request to another, especially HTTP/2 to HTTP/1.1 downgrades and H2C upgrades.
+- Connection reuse: keep-alive to the back end, and shared back-end connections between users.
+- Endpoints that ignore a request body (static files, redirects, health checks) and so desynchronize on their own.
 
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing
 
@@ -286,40 +269,14 @@ If it works, the attacker controls a response in the victim's browser for the ta
 - Delayed or mismatched responses
 - Cross-user response leakage
 
-## 8. Automated Testing
+## Automated Testing
 
 - [HTTP Request Smuggler (Burp Suite Extension)](https://portswigger.net/bappstore/aaaa60ef945341e8a450217a54a11646)
 - [Smuggler (Python) by defparam](https://github.com/defparam/smuggler)
 - [h2csmuggler by Bishop Fox](https://github.com/BishopFox/h2csmuggler)
 - [http2smugl](https://github.com/neex/http2smugl), to test HTTP/2 front ends for downgrade smuggling such as H2.CL and H2.TE
 
-Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
+## Remediation
 
 - Enforce strict RFC-compliant parsing
 - Normalize request handling across all intermediaries
@@ -329,15 +286,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Make every endpoint either read or reject a request body it doesn't use, and close the connection when in doubt
 - Use HTTP/2 end-to-end where possible, which removes most length ambiguity
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** HTTP Request Smuggling in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-20; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/20-HTTP_Request_Smuggling/
 - [James Kettle, "HTTP Desync Attacks: Request Smuggling Reborn" (PortSwigger Research)](https://portswigger.net/research/http-desync-attacks-request-smuggling-reborn)

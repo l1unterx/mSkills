@@ -1,51 +1,27 @@
 ---
 name: review-webserver-metafiles-for-information-leakage
-description: "Testing for Review Webserver Metafiles for Information Leakage (WSTG-INFO-03; WSTG 4.2 WSTG-INFO-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Mine robots.txt, sitemap.xml, security.txt, humans.txt and .well-known/ for hidden paths and infrastructure detail, and review robots META tags and AI-crawler directives. Use when enumerating content the site asks crawlers not to index."
 ---
 
 # Review Webserver Metafiles for Information Leakage
 
-> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[05 Information Gathering](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify hidden or obfuscated paths and functionality through the analysis of metadata files.
 - Extract and map other information that could lead to a better understanding of the systems at hand.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INFO-03 — https://wstg.owasp.org/latest/05-Information_Gathering/03-Review_Webserver_Metafiles_for_Information_Leakage/
 - **WSTG 4.2:** WSTG-INFO-03 — Review Webserver Metafiles for Information Leakage
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 This section describes how to test various metadata files for information leakage of the web application's path(s), or functionality. Furthermore, the list of directories that are to be avoided by Spiders, Robots, or Crawlers can also be created as a dependency for [Map execution paths through application](https://wstg.owasp.org/latest/05-Information_Gathering/07-Map_Execution_Paths_Through_Application/). Other information may also be collected to identify attack surface, technology details, or for use in social engineering engagement.
 
-## 4. Attack Surface
-
-- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
-- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
-- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
-
-## 5. Prerequisites
-
-- A defined, authorized scope (which hosts, domains and IP ranges are in play).
-- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
-- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 > Any of the actions performed below with `wget` could also be done with `curl`. Many Dynamic Application Security Testing (DAST) tools such as ZAP and Burp Suite include checks or parsing for these resources as part of their spider/crawler functionality. They can also be identified using various [Google Dorks](https://en.wikipedia.org/wiki/Google_hacking) or leveraging advanced search features such as `inurl:`.
 
@@ -246,7 +222,7 @@ There are other RFCs and internet drafts which suggest standardized uses of file
 
 It would be fairly simple for a tester to review the RFC/drafts and create a list to be supplied to a crawler or fuzzer, in order to verify the existence or content of such files.
 
-## 8. Automated Testing
+## Automated Testing
 
 - Browser (View Source or Dev Tools functionality)
 - curl
@@ -256,42 +232,19 @@ It would be fairly simple for a tester to review the RFC/drafts and create a lis
 
 Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Do not use `robots.txt` to hide sensitive paths; it is a public index of what you consider interesting. Protect those paths with authorization instead.
+- Keep `sitemap.xml` limited to content intended to be public, and generate it rather than maintaining it by hand.
+- Publish `security.txt` deliberately, with a monitored contact, and omit internal detail.
+- Review everything under `.well-known/` before deployment, and remove files the application does not need.
 
-## 10. Response Analysis
-
-- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
-- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
-
-## 11. Vulnerability Verification
-
-- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
-- Record the exact URL, request and response that prove the exposure.
-
-## 12. False Positives
-
-- Default/placeholder pages and intentionally public files are not findings.
-- A version string in a header may be deliberately faked or set by a proxy.
-
-## 13. Common Mistakes
-
-- Going out of scope while pivoting through discovered subdomains or third parties.
-- Reporting discovery (an open directory) as impact without showing what it exposes.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Review Webserver Metafiles for Information Leakage in `<endpoint / parameter>`
 - **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INFO-03 / WSTG 4.2 WSTG-INFO-03; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/03-Review_Webserver_Metafiles_for_Information_Leakage/

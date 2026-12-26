@@ -1,13 +1,13 @@
 ---
 name: webassembly-host-boundary-and-wasi-misconfigurations
-description: "Testing for WebAssembly Host Boundary and WASI Misconfigurations (WSTG-WASM-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test the host boundary: over-privileged host imports, CSP directives governing WebAssembly, cross-boundary serialization and FFI glue code, and WASI filesystem and capability grants. Use when a module is given access to host functionality."
 ---
 
 # WebAssembly Host Boundary and WASI Misconfigurations
 
-> Part of **[17 WebAssembly Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[17 WebAssembly](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Enumerate all host imports and WASI capabilities granted to a Wasm module and identify overly permissive bindings.
 - Audit browser Content Security Policy (CSP) headers to verify that Wasm execution does not rely on `'unsafe-eval'` or overly broad source allowlists.
@@ -16,15 +16,12 @@ description: "Testing for WebAssembly Host Boundary and WASI Misconfigurations (
 - Check for leaked host environment variables and unrestricted outbound networking leading to Server-Side Request Forgery (SSRF) in WASI workloads.
 - Test server-side and edge Wasm deployments for state and memory leakage across reused instances.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-WASM-05 — https://wstg.owasp.org/latest/17-WebAssembly_Testing/05-WebAssembly_Host_Boundary_and_WASI_Misconfigurations/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 WebAssembly (Wasm) enforces a deny-by-default sandbox: a module cannot access the Document Object Model (DOM), network, filesystem, or operating system unless the host explicitly supplies those capabilities through imported functions. This design protects the host from direct unauthorized execution, but it shifts the security boundary to the host-guest interface.
 
@@ -38,26 +35,7 @@ Even when a Wasm module is compiled from a memory-safe language such as Rust or 
 
 This test case focuses on auditing the host-guest trust boundary in browser, Node.js, and server-side/edge WASI deployments.
 
-## 4. Attack Surface
-
-- `.wasm` modules, their JS glue, imports/exports, and the host (JS) boundary and WASI interfaces.
-- Memory handling, host-exposed capabilities, and resource/concurrency limits.
-
-## 5. Prerequisites
-
-- WebAssembly tooling (`wabt` — `wasm2wat`/`wat2wasm`, `wasm-objdump`; `twiggy`), DevTools and a proxy.
-- The module(s) retrieved from the target and authorization for dynamic analysis.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Note: This test case builds on the interface mapping and boundary hooking techniques covered in [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/) and [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/).
 
@@ -151,7 +129,7 @@ To test for cross-tenant state leakage:
 - Runtime sandbox bugs versus misconfigurations: This test case evaluates host configuration and boundary trust assumptions. Escape vulnerabilities caused by bugs in the underlying Wasm engine (such as JIT compiler or bounds-check flaws in V8, Wasmtime, or Wasmer) depend on the exact engine version and should be tracked against vendor security advisories.
 - Capability lifetime: In most Wasm runtimes, capabilities passed at instantiation (such as preopened file descriptors or closures inside `importObject`) remain valid for the entire lifetime of the instance and cannot be revoked dynamically once execution begins.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [WebAssembly Binary Toolkit (WABT)](https://github.com/WebAssembly/wabt) - `wasm-objdump -x -j Import` for enumerating core module and WASI Preview 1 imports.
 - [wasm-tools](https://github.com/bytecodealliance/wasm-tools) - `wasm-tools component wit` for inspecting WASI Preview 2, WASI 0.3 and Component Model interfaces.
@@ -160,30 +138,7 @@ To test for cross-tenant state leakage:
 
 Supporting tools for this area: `wabt` (`wasm2wat`, `wasm-objdump`), `twiggy`, browser DevTools (wasm debugging), fuzzing harnesses.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Correlate exported functions and imports with observed behavior; read the WAT disassembly.
-- Watch for unchecked lengths/offsets crossing the JS<->wasm boundary.
-
-## 11. Vulnerability Verification
-
-- Demonstrate the issue dynamically (crash, out-of-bounds, host capability misuse) in a controlled page.
-
-## 12. False Positives
-
-- Obfuscated or large modules are not vulnerabilities by themselves.
-- A wasm trap/abort may be safe failure, not memory corruption — confirm the actual effect.
-
-## 13. Common Mistakes
-
-- Analyzing only static WAT without confirming runtime behavior.
-- Running untrusted modules outside an isolated environment.
-
-## 14. Remediation
+## Remediation
 
 - Apply the principle of least privilege to `importObject` and WASI capabilities: expose only the exact host functions required by the module, and never bind generic execution primitives (`eval`, `Function`, unrestricted `child_process`, or unfiltered `fetch`) to untrusted Wasm code.
 - Use `'wasm-unsafe-eval'` rather than `'unsafe-eval'` in the CSP `script-src` directive when enabling WebAssembly in browsers, and restrict `connect-src` and `script-src` to trusted origins.
@@ -192,15 +147,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Explicitly allowlist individual environment variables and outbound HTTP/socket destinations rather than inheriting the host environment (`--inherit-env`) or allowing unrestricted egress.
 - Isolate multi-tenant workloads by creating a fresh `WebAssembly.Instance` (and isolated temporary directory) per request or tenant, or by using engine-supported instance pooling with clean memory resets between invocations.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** WebAssembly Host Boundary and WASI Misconfigurations in `<endpoint / parameter>`
 - **Severity:** Memory corruption / host-boundary breaks can be High; recon/static findings Informational-Low.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-WASM-05; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/17-WebAssembly_Testing/05-WebAssembly_Host_Boundary_and_WASI_Misconfigurations/
 - [WebAssembly Security Model](https://webassembly.org/docs/security/)
@@ -214,4 +167,4 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 - [WebAssembly Static Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/02-WebAssembly_Static_Analysis/)
 - [WebAssembly Dynamic Analysis](https://wstg.owasp.org/latest/17-WebAssembly_Testing/03-WebAssembly_Dynamic_Analysis/)
-- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/17-WebAssembly_Testing/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)
+- [DOM-Based Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/)

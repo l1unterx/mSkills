@@ -1,29 +1,26 @@
 ---
 name: server-side-url-redirect
-description: "Testing for Server-side URL Redirect (WSTG-INJT-24): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test server-side open redirects: find redirect inputs, bypass allowlist and prefix validation, attempt script-executing schemes such as javascript: and data:, chain with OAuth and SSO flows to steal tokens, and test unvalidated forwards. Use when a parameter controls where the response sends the user."
 ---
 
 # Server-side URL Redirect
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify request parameters, path segments and headers that control a redirect or forward.
 - Assess whether the validation of redirect targets can be bypassed to reach an external site.
 - Assess whether a redirect can be used to run script, or chained with OAuth, SSO or SSRF.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-24 — https://wstg.owasp.org/latest/11-Injection/24-Server-side_URL_Redirect/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
-A server-side URL redirect, usually called an open redirect or an unvalidated redirect, happens when the server takes a destination from the request and sends the browser there without checking it properly. The typical case is a parameter such as `/login?next=/account` or `/out?url=https://partner.example` that ends up in the `Location` header of a `301`, `302`, `303`, `307` or `308` response. The same problem exists when the value is written into a `Refresh` header or an HTML `<meta http-equiv="refresh">` tag. Redirects done by JavaScript in the browser are covered in [Client-side URL Redirect](https://wstg.owasp.org/latest/11-Injection/15-Client-side/04-Client-side_URL_Redirect/).
+A server-side URL redirect, usually called an open redirect or an unvalidated redirect, happens when the server takes a destination from the request and sends the browser there without checking it properly. The typical case is a parameter such as `/login?next=/account` or `/out?url=https://partner.example` that ends up in the `Location` header of a `301`, `302`, `303`, `307` or `308` response. The same problem exists when the value is written into a `Refresh` header or an HTML `<meta http-equiv="refresh">` tag. Redirects done by JavaScript in the browser are covered in [Client-side URL Redirect](https://wstg.owasp.org/latest/15-Client-side/04-Client-side_URL_Redirect/).
 
 Open redirects are often reported as a phishing aid, since the link starts on the trusted domain. They matter more when they are chained with other features that trust the application's own domain:
 
@@ -34,28 +31,7 @@ Open redirects are often reported as a phishing aid, since the link starts on th
 
 A related problem is an unvalidated forward. Some frameworks let the server pass a request on to another internal page or handler, for example with `RequestDispatcher.forward()` in Java, without a round trip to the browser. If the target of the forward comes from the request, an attacker may be able to reach internal pages that are normally protected by access control.
 
-## 4. Attack Surface
-
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
-
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Find Redirect Inputs
 
@@ -100,50 +76,24 @@ Always confirm a bypass in a real browser, as the way a browser handles the `Loc
 
 ### Script Execution
 
-Browsers do not follow `javascript:` URLs in a `Location` header. When the value is placed in a meta refresh tag, a `Refresh` header, a link or a JavaScript `location` assignment, try `javascript:` and `data:` URLs, including variations such as `JaVaScRiPt:`, `java%09script:` and `%20javascript:`. A working payload makes the redirect a cross-site scripting issue; see [Reflected Cross Site Scripting](https://wstg.owasp.org/latest/11-Injection/15-Client-side/01.1-Reflected_Cross_Site_Scripting/).
+Browsers do not follow `javascript:` URLs in a `Location` header. When the value is placed in a meta refresh tag, a `Refresh` header, a link or a JavaScript `location` assignment, try `javascript:` and `data:` URLs, including variations such as `JaVaScRiPt:`, `java%09script:` and `%20javascript:`. A working payload makes the redirect a cross-site scripting issue; see [Reflected Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.1-Reflected_Cross_Site_Scripting/).
 
 ### Chains with Other Features
 
-- If the application is an OAuth or OpenID Connect client, check whether the authorization server accepts a `redirect_uri` that differs from the registered one only in path or query. Combine it with an open redirect on the client's domain and check whether the authorization code or token reaches the tester's domain, in the query, the fragment or the `Referer` header. See [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/11-Injection/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/).
+- If the application is an OAuth or OpenID Connect client, check whether the authorization server accepts a `redirect_uri` that differs from the registered one only in path or query. Combine it with an open redirect on the client's domain and check whether the authorization code or token reaches the tester's domain, in the query, the fragment or the `Referer` header. See [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/).
 - If the application fetches URLs server-side and only allows its own domain, point it at an open redirect on that domain and check whether the fetch follows the redirect. See [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/).
-- Check SAML `RelayState` and similar SSO return parameters with the same techniques. See [SAML Authentication](https://wstg.owasp.org/latest/11-Injection/08-Authentication/11-SAML_Authentication/).
+- Check SAML `RelayState` and similar SSO return parameters with the same techniques. See [SAML Authentication](https://wstg.owasp.org/latest/08-Authentication/11-SAML_Authentication/).
 
 ### Unvalidated Forwards
 
 Look for parameters that select a page or handler, such as `?page=`, `?view=` or `?action=`, where the response comes from the same request without a redirect. Change the value to the name or path of a page that should require higher privileges, such as an administration page, and check whether its content is returned. Compare with a direct request to the same page to see whether the forward skips the access check.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ZAP](https://www.zaproxy.org/), whose [External Redirect](https://www.zaproxy.org/docs/alerts/20019/) scan rule tests for open redirects
 - [Open Redirect Payloads](https://github.com/cujanovic/Open-Redirect-Payloads), a list of bypass values for fuzzing
 
-Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
+## Remediation
 
 - Avoid taking a full URL from the request. Use an identifier that maps to a list of destinations kept on the server, or only accept a path on the same site.
 - When only local paths are allowed, check that the value starts with a single `/` that is not followed by another `/` or `\`, after decoding, reject values that contain whitespace or control characters (`/%09/attacker.example/` becomes `//attacker.example/` once the browser strips the tab), and build the final URL on the server from the site's own origin.
@@ -155,15 +105,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 More guidance is available in the [Unvalidated Redirects and Forwards Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Server-side URL Redirect in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-24; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/24-Server-side_URL_Redirect/
 - [OWASP Unvalidated Redirects and Forwards Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html)
@@ -175,8 +123,8 @@ More guidance is available in the [Unvalidated Redirects and Forwards Cheat Shee
 
 **Related test cases:**
 
-- [Client-side URL Redirect](https://wstg.owasp.org/latest/11-Injection/15-Client-side/04-Client-side_URL_Redirect/)
+- [Client-side URL Redirect](https://wstg.owasp.org/latest/15-Client-side/04-Client-side_URL_Redirect/)
 - [Host Header Injection](https://wstg.owasp.org/latest/11-Injection/21-Host_Header_Injection/)
 - [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
-- [OAuth Weaknesses](https://wstg.owasp.org/latest/11-Injection/09-Authorization/05-OAuth_Weaknesses/)
-- [Bypassing Authorization Schema](https://wstg.owasp.org/latest/11-Injection/09-Authorization/02-Bypassing_Authorization_Schema/)
+- [OAuth Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses/)
+- [Bypassing Authorization Schema](https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/)

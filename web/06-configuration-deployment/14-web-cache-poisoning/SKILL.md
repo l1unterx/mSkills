@@ -1,28 +1,25 @@
 ---
 name: web-cache-poisoning
-description: "Testing for Web Cache Poisoning (WSTG-CONF-14): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Poison a shared cache through unkeyed input: establish a cache oracle, discover the cache key, probe unkeyed headers with harmless canaries (Param Miner), and test authenticated/personalized content, tenant isolation and normalization differentials. Use when responses are cached by a CDN or reverse proxy."
 ---
 
 # Web Cache Poisoning
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify which responses are cacheable and which request inputs form the cache key.
 - Find unkeyed headers, cookies, query parameters, or method-override inputs that change the origin response.
 - Confirm that a clean request without the unkeyed input receives the poisoned or incorrect cached response.
 - Verify that authenticated or personalized responses are not stored under keys reachable by other users.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-14 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/14-Web_Cache_Poisoning/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Web caches and CDNs store responses so later requests can be served without contacting the origin. A cache keys each stored response on a subset of the request: typically the method, scheme, host, path, and query string, sometimes selected headers, cookies, or further query parameters. Anything that changes the origin response but is absent from that key is an unkeyed input.
 
@@ -31,31 +28,17 @@ Web cache poisoning occurs when an attacker supplies an unkeyed input that makes
 This test is about discovering and validating the cache key. It is distinct from:
 
 - [Path Confusion](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/11-Path_Confusion/), which covers cache deception through path identity mismatches.
-- [Host Header Injection](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/11-Injection/21-Host_Header_Injection/), which covers one common poisoning input.
-- [HTTP Request Smuggling](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/11-Injection/20-HTTP_Request_Smuggling/), which can also poison caches through desynchronization.
+- [Host Header Injection](https://wstg.owasp.org/latest/11-Injection/21-Host_Header_Injection/), which covers one common poisoning input.
+- [HTTP Request Smuggling](https://wstg.owasp.org/latest/11-Injection/20-HTTP_Request_Smuggling/), which can also poison caches through desynchronization.
 
-## 4. Attack Surface
+## Attack Surface
 
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
+- Every shared cache in the path: CDN, reverse proxy, application-level cache, and the browser cache for stored variants.
+- Unkeyed inputs — headers such as `X-Forwarded-Host`, `X-Forwarded-Scheme`, `X-Original-URL`, cookies and query parameters excluded from the cache key.
+- Normalization differences between the cache and the origin: path, case, encoding, duplicate parameters, delimiters.
+- Cached authenticated or personalized responses, and multi-tenant responses sharing a key.
 
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Perform these tests only against assets you own or have written authorization to test. Prefer dedicated staging or uniquely named disposable URLs. Never prime a shared production asset with a harmful payload.
 
@@ -143,7 +126,7 @@ Path Confusion already covers deception through alternate paths. For poisoning, 
 
 If one form returns an error that is stored under the canonical key, ordinary clients receive the error. Keep the target URL unique to the test.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Zed Attack Proxy](https://www.zaproxy.org)
 - [Burp Suite](https://portswigger.net/burp)
@@ -151,31 +134,7 @@ If one form returns an error that is stored under the canonical key, ordinary cl
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
+## Remediation
 
 - Include every input that changes the response in the cache key, or strip those inputs before the request reaches the origin.
 - Emit correct `Vary` values for headers that affect the response.
@@ -183,15 +142,13 @@ No standalone examples; apply the payloads/requests from Manual Testing to the s
 - Prefer origin-controlled `Cache-Control` over extension-based CDN heuristics.
 - Reject or normalize unexpected forwarding and method-override headers at a trusted edge.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Web Cache Poisoning in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-14; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/14-Web_Cache_Poisoning/
 - [RFC 9111 - HTTP Caching](https://datatracker.ietf.org/doc/html/rfc9111)
@@ -200,4 +157,4 @@ No standalone examples; apply the payloads/requests from Manual Testing to the s
 - [Practical Web Cache Poisoning](https://portswigger.net/research/practical-web-cache-poisoning)
 - [Bypassing Web Cache Poisoning Countermeasures](https://portswigger.net/research/bypassing-web-cache-poisoning-countermeasures)
 - [Path Confusion](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/11-Path_Confusion/)
-- [Host Header Injection](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/11-Injection/21-Host_Header_Injection/)
+- [Host Header Injection](https://wstg.owasp.org/latest/11-Injection/21-Host_Header_Injection/)

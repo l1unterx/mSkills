@@ -1,53 +1,29 @@
 ---
 name: additional-browser-security-controls
-description: "Testing for Additional Browser Security Controls (WSTG-CONF-12): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Review the remaining browser-enforced headers: X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy and the cross-origin isolation family (COOP, COEP, CORP), including duplicate, deprecated and overly permissive values. Use when auditing a response-header baseline."
 ---
 
 # Additional Browser Security Controls
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify improperly configured security headers.
 - Assess the impact of misconfigured security headers.
 - Validate the correct implementation of required security headers.
 - Identify third-party scripts and style sheets and determine whether they are pinned with Subresource Integrity.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-12 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/12-Additional_Browser_Security_Controls/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Security headers play a vital role in protecting web applications from a wide range of attacks, including Cross-Site Scripting (XSS), Clickjacking, and data injection attacks. These headers instruct the browser on how to handle security-related aspects of a website’s communication, reducing exposure to known attack vectors. However, misconfigurations can lead to vulnerabilities, weakening the intended security protections or rendering them ineffective. This section outlines common security header misconfigurations, their risks, and how to properly test for them. It also covers Subresource Integrity (SRI), which protects the application from changes to scripts and style sheets loaded from third parties.
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Fetch and Review HTTP Security Headers
 
@@ -235,9 +211,9 @@ The `Integrity-Policy-Report-Only` header reports violations without blocking th
 
 #### Check the Interaction with CSP
 
-A [Content Security Policy](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/) can restrict the hosts scripts may come from, and can allow scripts by hash or nonce. Check whether the policy allows broad hosts (for example a whole CDN domain) that would let an attacker load a different file from the same host. SRI and CSP complement each other: CSP limits where code may come from, and SRI limits which file from that location is accepted. For attacks that read cross-origin data through script inclusion, see [Cross Site Script Inclusion](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/15-Client-side/12-Cross_Site_Script_Inclusion/).
+A [Content Security Policy](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/) can restrict the hosts scripts may come from, and can allow scripts by hash or nonce. Check whether the policy allows broad hosts (for example a whole CDN domain) that would let an attacker load a different file from the same host. SRI and CSP complement each other: CSP limits where code may come from, and SRI limits which file from that location is accepted. For attacks that read cross-origin data through script inclusion, see [Cross Site Script Inclusion](https://wstg.owasp.org/latest/15-Client-side/12-Cross_Site_Script_Inclusion/).
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Mozilla Observatory](https://developer.mozilla.org/en-US/observatory)
 - [ZAP](https://www.zaproxy.org/)
@@ -247,31 +223,7 @@ A [Content Security Policy](https://wstg.owasp.org/latest/06-Configuration_and_D
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
+## Remediation
 
 - Correct Header Configuration: Ensure that headers are correctly implemented with proper values and no typos.
 - Enforce Strict Directives: Configure headers with the most secure settings that still allow for required functionality. For example, avoid using `*` in CORS policies unless absolutely necessary.
@@ -283,15 +235,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Review Third-Party Scripts: Remove resources that are no longer used, review each remaining third-party script and its vendor, and limit the scripts a tag manager can load and who can edit it.
 - Require Integrity Metadata: Send an `Integrity-Policy` header, or start with `Integrity-Policy-Report-Only`, so that resources without integrity metadata are reported or blocked, and combine SRI with a restrictive Content Security Policy.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Additional Browser Security Controls in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-12; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/12-Additional_Browser_Security_Controls/
 - [OWASP Secure Headers Project](https://owasp.org/projects/secure-headers-project)

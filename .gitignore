@@ -1,1 +1,16 @@
+# OS
 .DS_Store
+Thumbs.db
+
+# Local tooling / machine-specific configuration
+.mcp.json
+.claude/settings.local.json
+.venv/
+__pycache__/
+*.pyc
+
+# Engagement data — never commit client or target data
+/engagements/
+/evidence/
+/loot/
+*.har

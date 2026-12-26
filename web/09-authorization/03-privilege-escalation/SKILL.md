@@ -1,26 +1,23 @@
 ---
 name: privilege-escalation
-description: "Testing for Privilege Escalation (WSTG-ATHZ-03; WSTG 4.2 WSTG-ATHZ-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Escalate from a lower to a higher privilege level by manipulating role and group identifiers, user profile fields, condition values and client-supplied IP addresses, and by reaching administrative functions directly. Use when more than one privilege tier exists."
 ---
 
 # Privilege Escalation
 
-> Part of **[09 Authorization](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[09 Authorization](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify injection points related to privilege manipulation.
 - Fuzz or otherwise attempt to bypass security measures.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ATHZ-03 — https://wstg.owasp.org/latest/09-Authorization/03-Privilege_Escalation/
 - **WSTG 4.2:** WSTG-ATHZ-03 — Testing for Privilege Escalation
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 This section describes the issue of escalating privileges from one stage to another. During this phase, the tester should verify that it is not possible for a user to modify their privileges or roles inside the application in ways that could allow privilege escalation attacks.
 
@@ -30,27 +27,7 @@ The degree of escalation depends on what privileges the attacker is authorized t
 
 Usually, people refer to *vertical escalation* when it is possible to access resources granted to more privileged accounts (e.g., acquiring administrative privileges for the application), and to *horizontal escalation* when it is possible to access resources granted to a similarly configured account (e.g., in an online banking application, accessing information related to a different user).
 
-## 4. Attack Surface
-
-- Every object reference (IDs, filenames, paths) and every privileged action or endpoint.
-- Horizontal (other users' data) and vertical (higher-role) access boundaries.
-- Direct object access, directory traversal, and hidden/forced-browsing endpoints.
-
-## 5. Prerequisites
-
-- Two accounts at different privilege levels (and two same-level accounts for horizontal tests).
-- A proxy to capture and replay requests; the app mapped so you know which action needs which role.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Role/Privilege Manipulation
 
@@ -216,50 +193,28 @@ For example:
 startswith(), endswith(), contains(), indexOf()
 ```
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
 - RAGE (Relational Attack Graph Exchange) - portable NDJSON format and taxonomy for modeling identity/access attack paths and privilege-escalation chains, especially useful when the application sits on cloud IAM or multi-account environments. See [RAGE](https://rage.fail/).
 
 Supporting tools for this area: Burp (Repeater, Autorize/Auth Analyzer extensions), `ffuf` for IDOR ranges and forced browsing.
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Derive the acting role from server-side session state on every request. Never from a request parameter, hidden field, cookie value, or client-supplied header.
+- Apply a deny-by-default authorization check in a central filter or middleware, so a new endpoint is protected unless explicitly opened.
+- Re-authorize at the point of use, not only when rendering navigation — hiding a link is not access control.
+- Treat role, group, tenant and account ownership as part of every data query, not as a post-fetch filter.
+- Log and alert on privilege changes and on denied privileged operations.
 
-## 10. Response Analysis
-
-- A successful privileged response for a low-privilege session is the signal — compare to the denied baseline.
-- Check the body, not just the status code: some apps return 200 with empty/filtered data.
-
-## 11. Vulnerability Verification
-
-- Replay one user's request in another user's session (swap only the auth token) and show the data returned.
-- Confirm the access is real (the returned object belongs to the other user), not a generic page.
-
-## 12. False Positives
-
-- Access to data the role is legitimately allowed to see is not IDOR.
-- A 200 that returns an error page or empty object is not confirmed access.
-
-## 13. Common Mistakes
-
-- Modifying or deleting other users' real data to 'prove' access instead of read-only proof.
-- Testing with a single account and assuming, rather than demonstrating, the boundary.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Privilege Escalation in `<endpoint / parameter>`
 - **Severity:** Broken access control is frequently High-Critical (OWASP Top 10 A01).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ATHZ-03 / WSTG 4.2 WSTG-ATHZ-03; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/09-Authorization/03-Privilege_Escalation/
 ### Whitepapers

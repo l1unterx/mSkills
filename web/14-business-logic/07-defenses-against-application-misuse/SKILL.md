@@ -1,27 +1,24 @@
 ---
 name: defenses-against-application-misuse
-description: "Testing for Defenses Against Application Misuse (WSTG-BUSL-07; WSTG 4.2 WSTG-BUSL-07): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Assess whether the application notices and responds to abuse: detection of enumeration and tampering, alerting and lockout, and UI misrepresentation or content spoofing that misleads a user. Use when judging detective, not preventive, controls."
 ---
 
 # Defenses Against Application Misuse
 
-> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[14 Business Logic](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Generate notes from all tests conducted against the system.
 - Review which tests had a different functionality based on aggressive input.
 - Understand the defenses in place and verify if they are enough to protect the system against bypassing techniques.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-BUSL-07 — https://wstg.owasp.org/latest/14-Business_Logic/07-Defenses_Against_Application_Misuse/
 - **WSTG 4.2:** WSTG-BUSL-07 — Test Defenses Against Application Misuse
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 The misuse and invalid use of valid functionality can identify attacks attempting to enumerate the web application, identify weaknesses, and exploit vulnerabilities. Tests should be undertaken to determine whether there are application-layer defensive mechanisms in place to protect the application.
 
@@ -46,27 +43,7 @@ The application is monitoring for misuse and responds after the 5th event with e
 
 If the application does not respond in any way and the attacker can continue to abuse functionality and submit clearly malicious content at the application, the application has failed this test case. In practice the discrete example actions in the example above are unlikely to occur like that. It is much more probable that a fuzzing tool is used to identify weaknesses in each parameter in turn. This is what a security tester will have undertaken too.
 
-## 4. Attack Surface
-
-- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
-- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
-- File uploads and any trust placed in client-side validation.
-
-## 5. Prerequisites
-
-- A working test account and a clear understanding of the intended workflow and rules.
-- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 This test is unusual in that the result can be drawn from all the other tests performed against the web application. While performing all the other tests, take note of measures that might indicate the application has in-built self-defense:
 
@@ -121,45 +98,17 @@ These defenses work best in authenticated parts of the application, although rat
 
 Not all the above need to be monitored by the application, but there is a problem if none of them are. By testing the web application, doing the above type of actions, was any response taken against the tester? If not, the tester should report that the application appears to have no application-wide active defenses against misuse. Note it is sometimes possible that all responses to attack detection are silent to the user (e.g., logging changes, increased monitoring, alerts to administrators and request proxying), so confidence in this finding cannot be guaranteed. In practice, very few applications (or related infrastructure such as a web application firewall) are detecting these types of misuse.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Compare the outcome of the abused flow against the intended business rule, not a technical error.
-- Look for the application accepting states it should reject (negative totals, skipped steps).
-
-## 11. Vulnerability Verification
-
-- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
-
-## 12. False Positives
-
-- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
-
-## 13. Common Mistakes
-
-- Placing real orders / moving real money; always use test data and confirm it is non-production.
-- Describing the trick without tying it to concrete business impact.
-
-## 14. Remediation
+## Remediation
 
 Applications should implement active defenses to fend off attackers and abusers.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Defenses Against Application Misuse in `<endpoint / parameter>`
 - **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-BUSL-07 / WSTG 4.2 WSTG-BUSL-07; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/07-Defenses_Against_Application_Misuse/
 - [Software Assurance](https://www.cisa.gov/sites/default/files/publications/infosheet_SoftwareAssurance.pdf), US Department Homeland Security

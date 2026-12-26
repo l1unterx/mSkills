@@ -71,7 +71,7 @@ To test if the AS is vulnerable to insufficient redirect URI validation, capture
 
 If the AS redirects the user agent to the `redirect_uri` you specified, the AS does not properly validate the `redirect_uri`.
 
-Additionally, see the `Common Filter Bypass` section in [Server-Side Request Forgery](https://wstg.owasp.org/latest/09-Authorization/11-Injection/23-Server-Side_Request_Forgery/) to identity common bypasses for redirect URI validation.
+Additionally, see the `Common Filter Bypass` section in [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/) to identity common bypasses for redirect URI validation.
 
 #### Authorization Code Injection
 
@@ -185,13 +185,13 @@ Host: as.example.com
 
 #### Consent Page Cross-Site Request Forgery
 
-CSRF attacks are described in [CSRF](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/05-Cross_Site_Request_Forgery/). OAuth can be attacked with CSRF.
+CSRF attacks are described in [CSRF](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/). OAuth can be attacked with CSRF.
 
 To prevent CSRF attacks OAuth, leverages the `state` parameter as an anti-CSRF token.
 
 Other measures can prevent CSRF attacks as well. The PKCE flow mitigates CSRF. A `nonce` value may act as an anti-CSRF token as well.
 
-Test every request that contains one of the anti-CSRF parameters used by OAuth according to the tests described in the [CSRF](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/05-Cross_Site_Request_Forgery/) test cases.
+Test every request that contains one of the anti-CSRF parameters used by OAuth according to the tests described in the [CSRF](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/) test cases.
 
 The consent page is displayed to a user to verify that this user consents in the client accessing the resource on the users behalf. Attacking the consent page with CSRF may grant an arbitrary client access to a resource on behalf of the user. The steps of this flow are:
 
@@ -216,7 +216,7 @@ state=MODIFY_OR_OMIT_THIS
 
 #### Clickjacking
 
-Clickjacking is described in [Clickjacking](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/08-Clickjacking/). When the consent page is prone to clickjacking and the attacker is in possession of the `client_id` (for public clients, or the client secret for confidential clients), the attacker can forge the user's consent and gain access to the requested resource through a rogue client.
+Clickjacking is described in [Clickjacking](https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/). When the consent page is prone to clickjacking and the attacker is in possession of the `client_id` (for public clients, or the client secret for confidential clients), the attacker can forge the user's consent and gain access to the requested resource through a rogue client.
 
 ##### How to Test
 
@@ -237,7 +237,7 @@ The following HTML page can be used to load the authorization page in an iframe:
 
 If successfully loaded, the site is vulnerable to clickjacking.
 
-See [Clickjacking](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/08-Clickjacking/) for a detailed description of how such an attack can be conducted.
+See [Clickjacking](https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/) for a detailed description of how such an attack can be conducted.
 
 #### Device Code
 
@@ -314,7 +314,7 @@ The refresh token should be valid for a longer duration. It should be a one-time
 
 ##### Test Access Token Lifetime Validation
 
-When a JSON Web Token (JWT) is used as the access token, it is possible to retrieve the validity of the access token from the decoded JWT. This is described in [JSON Web Tokens](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/10-JSON_Web_Tokens/). It is possible that the AS does not properly validate the lifetime of the JWT.
+When a JSON Web Token (JWT) is used as the access token, it is possible to retrieve the validity of the access token from the decoded JWT. This is described in [JSON Web Tokens](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/). It is possible that the AS does not properly validate the lifetime of the JWT.
 
 To test the lifetime of the access token, use an HTTP intercepting proxy such as ZAP. Intercept a request to an endpoint that contains an access token. Record the issued lifetime from the token response (`expires_in`), the JWT `exp` claim when present, and any documented policy. Put the request in the repeater and let that recorded lifetime pass, then also retry shortly before and shortly after expiry.
 
@@ -363,7 +363,7 @@ Conduct the following tests:
 1. Send the refresh token and determine if the AS hands out an access token.
 2. Repeat the steps with the same refresh token to evaluate how often a single refresh token is accepted.
 
-When a JWT is used as the refresh token, it is possible to retrieve the validity of the refresh token from the decoded JWT. This is described in [JSON Web Tokens](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/10-JSON_Web_Tokens/). The refresh token may be valid for a longer period of time, but should have an expiry date.
+When a JWT is used as the refresh token, it is possible to retrieve the validity of the refresh token from the decoded JWT. This is described in [JSON Web Tokens](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/). The refresh token may be valid for a longer period of time, but should have an expiry date.
 
 Additional security can be gained with a theft detection mechanism. If a refresh token is used in a token exchange beyond its validity (or lifetime), the AS invalidates all refresh tokens. To test this mechanism:
 
@@ -375,12 +375,12 @@ If all refresh tokens that were issued to the client for this resource owner are
 
 ### Related Test Cases
 
-- [Cross Site Request Forgery](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/05-Cross_Site_Request_Forgery/)
-- [Client-side URL Redirect](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/04-Client-side_URL_Redirect/)
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/09-Authorization/11-Injection/23-Server-Side_Request_Forgery/)
-- [JSON Web Tokens](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/10-JSON_Web_Tokens/)
-- [Clickjacking](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/08-Clickjacking/)
-- [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/07-Cross_Origin_Resource_Sharing/)
+- [Cross Site Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/)
+- [Client-side URL Redirect](https://wstg.owasp.org/latest/15-Client-side/04-Client-side_URL_Redirect/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
+- [JSON Web Tokens](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/)
+- [Clickjacking](https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/)
+- [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/)
 
 ### Remediation
 
@@ -497,11 +497,11 @@ To test for access token injection, follow the steps below. In this example, the
 
 ### Related Test Cases
 
-- [Cross Site Request Forgery](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/05-Cross_Site_Request_Forgery/)
-- [Client-side URL Redirect](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/04-Client-side_URL_Redirect/)
-- [JSON Web Tokens](https://wstg.owasp.org/latest/09-Authorization/10-Session_Management/10-JSON_Web_Tokens/)
-- [Clickjacking](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/08-Clickjacking/)
-- [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/09-Authorization/15-Client-side/07-Cross_Origin_Resource_Sharing/)
+- [Cross Site Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/)
+- [Client-side URL Redirect](https://wstg.owasp.org/latest/15-Client-side/04-Client-side_URL_Redirect/)
+- [JSON Web Tokens](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/)
+- [Clickjacking](https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/)
+- [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/)
 
 ### Remediation
 

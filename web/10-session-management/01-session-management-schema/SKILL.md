@@ -1,27 +1,24 @@
 ---
 name: session-management-schema
-description: "Testing for Session Management Schema (WSTG-SESS-01; WSTG 4.2 WSTG-SESS-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Assess the session mechanism itself: collect cookies across the flow, analyze session ID entropy and predictability (Burp Sequencer), attempt reverse engineering of structured tokens, and judge brute-force resistance. Use as the foundation for all other session testing."
 ---
 
 # Session Management Schema
 
-> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[10 Session Management](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Gather session tokens, for the same user and for different users where possible.
 - Analyze and ensure that enough randomness exists to stop session forging attacks.
 - Modify cookies that are not signed and contain information that can be manipulated.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-SESS-01 — https://wstg.owasp.org/latest/10-Session_Management/01-Session_Management_Schema/
 - **WSTG 4.2:** WSTG-SESS-01 — Testing for Session Management Schema
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 One of the core components of any web-based application is the mechanism by which it controls and maintains the state for a user interacting with it. To avoid continuous authentication for each page of a site or service, web applications implement various mechanisms to store and validate credentials for a pre-determined timespan. These mechanisms are known as Session Management.
 
@@ -43,27 +40,7 @@ Usually the main steps of the attack pattern are the following:
 
 Another pattern of attack consists of overflowing a cookie. Strictly speaking, this attack has a different nature, since here testers are not trying to recreate a perfectly valid cookie. Instead, the goal is to overflow a memory area, thereby interfering with the correct behavior of the application and possibly injecting (and remotely executing) malicious code.
 
-## 4. Attack Surface
-
-- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
-- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
-- Any token in URLs, storage, or custom headers.
-
-## 5. Prerequisites
-
-- One or two test accounts and a proxy to observe cookies/tokens across the flow.
-- Ability to capture requests before, during and after authentication.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing and Examples
 
@@ -227,7 +204,7 @@ If the tester has access to the session management schema implementation, they c
 
 More information here: [cookies attributes](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/)
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Zed Attack Proxy Project (ZAP)](https://www.zaproxy.org) - features a session token analysis mechanism.
 - [Burp Sequencer](https://portswigger.net/burp/documentation/desktop/tools/sequencer)
@@ -236,43 +213,21 @@ More information here: [cookies attributes](https://wstg.owasp.org/latest/10-Ses
 
 Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Use the framework's session management rather than a custom scheme, and keep it current.
+- Generate identifiers from a CSPRNG with at least 128 bits of entropy, with no encoded user data, timestamp or counter.
+- Regenerate the identifier on login and privilege change, and invalidate the old one.
+- Store session state server-side; where state must travel with the client, sign and encrypt it and validate on every use.
+- Apply idle and absolute timeouts, and rate-limit session creation.
 
-## 10. Response Analysis
-
-- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
-- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
-
-## 11. Vulnerability Verification
-
-- Reuse a captured token after logout/timeout to prove it is still valid.
-- For fixation, set a pre-auth session and show it survives authentication.
-
-## 12. False Positives
-
-- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
-- Cookies on non-auth responses may be irrelevant to the session.
-
-## 13. Common Mistakes
-
-- Testing timeout without accounting for sliding renewal on activity.
-- Reporting a missing flag on a non-sensitive cookie as session-critical.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Session Management Schema in `<endpoint / parameter>`
 - **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-SESS-01 / WSTG 4.2 WSTG-SESS-01; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/10-Session_Management/01-Session_Management_Schema/
 ### Whitepapers

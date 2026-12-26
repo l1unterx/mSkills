@@ -1,26 +1,23 @@
 ---
 name: session-fixation
-description: "Testing for Session Fixation (WSTG-SESS-03; WSTG 4.2 WSTG-SESS-03): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test whether the session identifier is regenerated at authentication, and whether a pre-authentication or attacker-forced cookie survives login and becomes an authenticated session. Use on any application that issues a session before the user logs in."
 ---
 
 # Session Fixation
 
-> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[10 Session Management](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Analyze the authentication mechanism and its flow.
 - Force cookies and assess the impact.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-SESS-03 — https://wstg.owasp.org/latest/10-Session_Management/03-Session_Fixation/
 - **WSTG 4.2:** WSTG-SESS-03 — Testing for Session Fixation
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Session fixation is enabled by the insecure practice of preserving the same value of the session cookies before and after authentication. This typically happens when session cookies are used to store state information even before login, e.g., to add items to a shopping cart before authenticating for payment.
 
@@ -30,27 +27,7 @@ This issue can be fixed by refreshing the session cookies after the authenticati
 
 Full HSTS adoption occurs when a host activates HSTS for itself and all its sub-domains. This is described in a paper called *Testing for Integrity Flaws in Web Sessions* by Stefano Calzavara, Alvise Rabitti, Alessio Ragazzo, and Michele Bugliesi.
 
-## 4. Attack Surface
-
-- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
-- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
-- Any token in URLs, storage, or custom headers.
-
-## 5. Prerequisites
-
-- One or two test accounts and a proxy to observe cookies/tokens across the flow.
-- Ability to capture requests before, during and after authentication.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 This section explains the testing strategy shown in the next section.
 
@@ -131,51 +108,25 @@ Here are the steps for executing this test:
 
 Use two different machines or browsers for the victim and the attacker. This allows you to decrease the number of false positives if the web application does fingerprinting to verify access enabled from a given cookie. A shorter but less precise variant of the testing strategy only requires one testing account. It follows the same steps, but it halts at step 6.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ZAP](https://www.zaproxy.org)
 
 Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
-- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
-
-## 11. Vulnerability Verification
-
-- Reuse a captured token after logout/timeout to prove it is still valid.
-- For fixation, set a pre-auth session and show it survives authentication.
-
-## 12. False Positives
-
-- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
-- Cookies on non-auth responses may be irrelevant to the session.
-
-## 13. Common Mistakes
-
-- Testing timeout without accounting for sliding renewal on activity.
-- Reporting a missing flag on a non-sensitive cookie as session-critical.
-
-## 14. Remediation
+## Remediation
 
 Implement a session token renewal after a user successfully authenticates.
 
 The application should always first invalidate the existing session ID before authenticating a user, and if the authentication is successful, provide another session ID.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Session Fixation in `<endpoint / parameter>`
 - **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-SESS-03 / WSTG 4.2 WSTG-SESS-03; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/10-Session_Management/03-Session_Fixation/
 - [Session Fixation](https://owasp.org/www-community/attacks/Session_fixation)

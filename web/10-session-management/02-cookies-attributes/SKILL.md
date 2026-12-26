@@ -1,29 +1,26 @@
 ---
 name: cookies-attributes
-description: "Testing for Cookies Attributes (WSTG-SESS-02; WSTG 4.2 WSTG-SESS-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Review every Set-Cookie for Secure, HttpOnly, Domain, Path, Expires/Max-Age, SameSite and Partitioned, plus the __Host- and __Secure- prefixes and third-party cookie restrictions. Use when judging whether a session cookie can be stolen, sent cross-site or scoped too broadly."
 ---
 
 # Cookies Attributes
 
-> Part of **[10 Session Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[10 Session Management](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Ensure that the proper security configuration is set for cookies.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-SESS-02 — https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/
 - **WSTG 4.2:** WSTG-SESS-02 — Testing for Cookies Attributes
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Web Cookies (herein referred to as cookies) are often a key attack vector for malicious users (typically targeting other users) and the application should always take due diligence to protect cookies.
 
-HTTP is a stateless protocol, meaning that it doesn't hold any reference to requests being sent by the same user. In order to fix this issue, sessions were created and appended to HTTP requests. Browsers, as discussed in [testing browser storage](https://wstg.owasp.org/latest/10-Session_Management/15-Client-side/11-Browser_Storage/), contain a multitude of storage mechanisms. In that section of the guide, each is discussed thoroughly.
+HTTP is a stateless protocol, meaning that it doesn't hold any reference to requests being sent by the same user. In order to fix this issue, sessions were created and appended to HTTP requests. Browsers, as discussed in [testing browser storage](https://wstg.owasp.org/latest/15-Client-side/11-Browser_Storage/), contain a multitude of storage mechanisms. In that section of the guide, each is discussed thoroughly.
 
 The most used session storage mechanism in browsers is cookie storage. Cookies can be set by the server, by including a [`Set-Cookie`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) header in the HTTP response or via JavaScript. Cookies can be used for a multitude of reasons, such as:
 
@@ -38,27 +35,7 @@ The means to protect the cookies are:
 - [Cookie Attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies#creating_removing_and_updating_cookies)
 - [Cookie Prefixes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies#cookie_prefixes)
 
-## 4. Attack Surface
-
-- Session cookies/tokens: issuance, attributes, rotation, expiry and invalidation.
-- Login, logout, timeout, concurrent sessions, and CSRF-protected state changes.
-- Any token in URLs, storage, or custom headers.
-
-## 5. Prerequisites
-
-- One or two test accounts and a proxy to observe cookies/tokens across the flow.
-- Ability to capture requests before, during and after authentication.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Below, a description of every attribute and prefix will be discussed. The tester should validate that they are being used properly by the application. Cookies can be reviewed by using an [intercepting proxy](#intercepting-proxy), or by reviewing the browser's cookie jar.
 
@@ -111,7 +88,7 @@ The [`SameSite`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookie
 - `Lax`
 - `None`
 
-`SameSite` compares [sites](https://developer.mozilla.org/en-US/docs/Glossary/Site), not origins. A site is the scheme and registrable domain, such as `https://mydomain.com`, so `https://app.mydomain.com` and `https://otherapp.mydomain.com` are the same site even though they are different origins. `SameSite` does not restrict requests between them. If an attacker controls any subdomain of the same site, for example through XSS or a [subdomain takeover](https://wstg.owasp.org/latest/10-Session_Management/06-Configuration_and_Deployment_Management/08-Subdomain_Takeover/), they can send requests to the application that include its cookies, even `Strict` ones. When you assess how much protection `SameSite` provides, consider every subdomain of the site.
+`SameSite` compares [sites](https://developer.mozilla.org/en-US/docs/Glossary/Site), not origins. A site is the scheme and registrable domain, such as `https://mydomain.com`, so `https://app.mydomain.com` and `https://otherapp.mydomain.com` are the same site even though they are different origins. `SameSite` does not restrict requests between them. If an attacker controls any subdomain of the same site, for example through XSS or a [subdomain takeover](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/08-Subdomain_Takeover/), they can send requests to the application that include its cookies, even `Strict` ones. When you assess how much protection `SameSite` provides, consider every subdomain of the site.
 
 ##### Strict Value
 
@@ -157,7 +134,7 @@ Browsers handle [third-party cookies](https://developer.mozilla.org/en-US/docs/W
 - Safari blocks third-party cookies. Starting with [Safari 26.2](https://webkit.org/blog/17640/webkit-features-for-safari-26-2/), it allows them if they set `Partitioned`.
 - Other Chromium-based browsers, such as Edge and Brave, add their own tracking protection, so their defaults differ from Chrome's.
 
-Browsers that do not support `Partitioned` ignore the attribute and treat the cookie as an unpartitioned cookie (see the [browser compatibility table on MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#browser_compatibility)). These defaults also affect whether a proof of concept works. See [Cross Site Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/) and [Cross Site Script Inclusion](https://wstg.owasp.org/latest/10-Session_Management/15-Client-side/12-Cross_Site_Script_Inclusion/).
+Browsers that do not support `Partitioned` ignore the attribute and treat the cookie as an unpartitioned cookie (see the [browser compatibility table on MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie#browser_compatibility)). These defaults also affect whether a proof of concept works. See [Cross Site Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/) and [Cross Site Script Inclusion](https://wstg.owasp.org/latest/15-Client-side/12-Cross_Site_Script_Inclusion/).
 
 ### Cookie Prefixes
 
@@ -196,7 +173,7 @@ Based on the application needs, and how the cookie should function, the attribut
 
 Putting all this together, the most secure cookie attribute configuration is: `Set-Cookie: __Host-SID=<session token>; path=/; Secure; HttpOnly; SameSite=Strict`.
 
-## 8. Automated Testing
+## Automated Testing
 
 ### Intercepting Proxy
 
@@ -211,43 +188,21 @@ Putting all this together, the most secure cookie attribute configuration is: `S
 
 Supporting tools for this area: Burp (Repeater, Sequencer for token randomness), browser DevTools (Application > Storage/Cookies).
 
-## 9. Practical Examples
+## Remediation
 
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
+- Set `Secure`, `HttpOnly` and `SameSite` on every session cookie; use `SameSite=Lax` as the baseline and `Strict` where no cross-site navigation is needed.
+- Use the `__Host-` prefix for session cookies: it forces `Secure`, a `/` path and no `Domain`, which prevents subdomain injection.
+- Scope `Domain` as narrowly as possible — omit it to keep the cookie host-only rather than sharing it with every subdomain.
+- Prefer session cookies with no `Expires`/`Max-Age` for authentication, so they do not persist on disk.
+- Add `Partitioned` (CHIPS) where a cookie is genuinely needed in a third-party context.
 
-## 10. Response Analysis
-
-- Watch whether the session ID changes at login (fixation) and dies at logout/timeout.
-- Inspect cookie flags (`HttpOnly`, `Secure`, `SameSite`, prefixes) on every `Set-Cookie`.
-
-## 11. Vulnerability Verification
-
-- Reuse a captured token after logout/timeout to prove it is still valid.
-- For fixation, set a pre-auth session and show it survives authentication.
-
-## 12. False Positives
-
-- A token that changes value on each request may be a CSRF token, not the session — identify roles first.
-- Cookies on non-auth responses may be irrelevant to the session.
-
-## 13. Common Mistakes
-
-- Testing timeout without accounting for sliding renewal on activity.
-- Reporting a missing flag on a non-sensitive cookie as session-critical.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Cookies Attributes in `<endpoint / parameter>`
 - **Severity:** Fixation, non-expiring sessions and CSRF on sensitive actions are Medium-High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-SESS-02 / WSTG 4.2 WSTG-SESS-02; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/
 - [RFC 6265 - HTTP State Management Mechanism](https://www.rfc-editor.org/rfc/rfc6265.html)

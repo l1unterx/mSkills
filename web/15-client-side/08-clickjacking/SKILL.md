@@ -1,25 +1,22 @@
 ---
 name: clickjacking
-description: "Testing for Clickjacking (WSTG-CLNT-08; WSTG 4.2 WSTG-CLNT-09): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test whether the application can be framed and its clicks hijacked: X-Frame-Options and CSP frame-ancestors, JavaScript frame-busting that can be defeated, the iframe sandbox attribute, and compatibility modes. Use on any sensitive, single-click action."
 ---
 
 # Clickjacking
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Assess application vulnerability to clickjacking attacks.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-08 — https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/
 - **WSTG 4.2:** WSTG-CLNT-09 — Testing for Clickjacking
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Clickjacking, a subset of UI redressing, is a malicious technique whereby a web user is deceived into interacting (in most cases by clicking) with something other than what the user believes they are interacting with. This type of attack, either alone or in conjunction with other attacks, could potentially send unauthorized commands or reveal confidential information while the victim is interacting with seemingly-harmless web pages. The term clickjacking was coined by Jeremiah Grossman and Robert Hansen in 2008.
 
@@ -37,27 +34,7 @@ The victim surfs the attacker's web page with the intention of interacting with 
 
 The power of this method is that the actions performed by the victim are originated from the hidden but authentic target web page. Consequently, some of the anti-CSRF protections deployed by the developers to protect the web page from CSRF attacks could be bypassed.
 
-## 4. Attack Surface
-
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
-
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 As mentioned above, this type of attack is often designed to allow an attacker to induce users’ actions on the target site, even if anti-CSRF tokens are being used.
 
@@ -119,7 +96,7 @@ The HTTP Content-Security-Policy (CSP) response header allows web page administr
 - Once you click on the file, more information will come up. Look for a 200 OK response code.
 - Scroll down to the Response Header Section. Content-Security-Policy section indicates level of protecting adopted.
 
-Alternatively view the web page source to find Content-Security-Policy in a meta tag. WSTG has a detailed information on [Content Security Policy](https://wstg.owasp.org/latest/15-Client-side/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/).
+Alternatively view the web page source to find Content-Security-Policy in a meta tag. WSTG has a detailed information on [Content Security Policy](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/).
 
 ##### Proxies
 
@@ -146,50 +123,27 @@ To assess the exposure:
 - For interactive labs on clickjacking visit [Port Swigger Web Page](https://portswigger.net/web-security/clickjacking)
 - For additional resources on clickJacking visit the [OWASP community](https://owasp.org/www-community/attacks/Clickjacking)
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Burp Clickbandit](https://portswigger.net/burp/documentation/desktop/tools/clickbandit), to record clicks on the target page and generate a clickjacking proof of concept
 - Browser developer tools, to check the `X-Frame-Options` and `Content-Security-Policy: frame-ancestors` response headers
 
 Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Send `Content-Security-Policy: frame-ancestors 'none'` (or an explicit allowlist) on every sensitive response; it is the enforced control in modern browsers.
+- Send `X-Frame-Options: DENY` or `SAMEORIGIN` alongside it for older browsers.
+- Do not rely on JavaScript frame-busting; it is bypassed by the `sandbox` attribute.
+- Require a deliberate confirmation step — re-authentication, a typed value, or a second screen — for destructive single-click actions.
 
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Clickjacking in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-08 / WSTG 4.2 WSTG-CLNT-09; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/08-Clickjacking/
 - [OWASP Clickjacking](https://owasp.org/www-community/attacks/Clickjacking)

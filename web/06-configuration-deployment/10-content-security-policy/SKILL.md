@@ -1,52 +1,28 @@
 ---
 name: content-security-policy
-description: "Testing for Content Security Policy (WSTG-CONF-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Assess CSP for enforcement and bypassability: high-risk directives, unsafe-inline and unsafe-eval, nonce, hash and strict-dynamic handling, Trusted Types interaction, reporting endpoints, and known bypass gadgets in allowlisted origins. Use when judging whether a CSP actually stops XSS."
 ---
 
 # Content Security Policy
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review the Content-Security-Policy header or meta element to identify misconfigurations.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-10 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Content Security Policy (CSP) is a declarative allow-list policy enforced through `Content-Security-Policy` response header or equivalent `<meta>` element. It allows developers to restrict the sources from which resources such as JavaScript, CSS, images, and files are loaded. CSP is an effective defense in depth technique to mitigate the risk of vulnerabilities such as Cross Site Scripting (XSS) and Clickjacking.
 
 Content Security Policy supports directives which allow granular control to the flow of policies. (See [References](#references) for further details.)
 
-## 4. Attack Surface
-
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
-
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Identifying Content Security Policy (CSP) weaknesses requires more than verifying the presence of the header. Evaluate whether the policy meaningfully reduces the attack surface and is properly enforced.
 
@@ -101,8 +77,8 @@ If `strict-dynamic` is used:
 - Confirm whether `require-trusted-types-for 'script'` is present. Without it, Trusted Types is not enforced even if `trusted-types` policy names are declared.
 - Enumerate the named policies allowed by `trusted-types` (e.g. `trusted-types policyA policyB;`). Review each policy's `createHTML`/`createScript`/`createScriptURL` implementation (typically in application JavaScript) for sanitization gaps - a permissive or pass-through policy defeats the protection.
 - Check for `trusted-types *` or a `default` policy that is overly permissive, since either can allow arbitrary strings through.
-- Because Trusted Types only covers DOM XSS sinks reachable from script, cross-reference this with [DOM-based Cross-Site Scripting](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/) testing - CSP/Trusted Types is a mitigating control there, not a substitute for fixing the underlying sink.
-- Trusted Types does not cover markup-based injection (e.g. HTML injection via server-rendered templates); cross-reference [HTML Injection](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/15-Client-side/03-HTML_Injection/) for that class of issue.
+- Because Trusted Types only covers DOM XSS sinks reachable from script, cross-reference this with [DOM-based Cross-Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.3-DOM-based_Cross_Site_Scripting/) testing - CSP/Trusted Types is a mitigating control there, not a substitute for fixing the underlying sink.
+- Trusted Types does not cover markup-based injection (e.g. HTML injection via server-rendered templates); cross-reference [HTML Injection](https://wstg.owasp.org/latest/15-Client-side/03-HTML_Injection/) for that class of issue.
 
 ### Evaluate CSP Reporting Mechanisms
 
@@ -134,7 +110,7 @@ Successful execution of injected JavaScript indicates CSP misconfiguration or in
 
 Tools such as [CSPBypass](https://cspbypass.com/) ([source](https://github.com/renniepak/CSPBypass)) automate this check: paste a candidate policy in and it reports known bypass techniques applicable to that policy (e.g. allowlisted JSONP/AngularJS/CDN hosts, permissive schemes). Treat its output as a starting point, not proof of exploitability - confirm any flagged bypass actually executes attacker-controlled JavaScript in the target application's context before reporting it as a finding.
 
-These bypass attempts overlap with, and should be validated alongside, [Client-Side Testing](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/15-Client-side/README/) - a CSP bypass is typically only impactful if it lands in an actual injection point covered there (DOM XSS, HTML Injection, JavaScript Execution).
+These bypass attempts overlap with, and should be validated alongside, [Client-Side Testing](https://wstg.owasp.org/latest/15-Client-side/README/) - a CSP bypass is typically only impactful if it lands in an actual injection point covered there (DOM XSS, HTML Injection, JavaScript Execution).
 
 ### Assess Policy Strength
 
@@ -180,7 +156,7 @@ may leave the application exposed to object injection, base tag manipulation, or
 
 Applications sometimes deploy CSP in `Report-Only` mode indefinitely. In such cases, violations are logged but not blocked, providing no real protection.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Google CSP Evaluator](https://csp-evaluator.withgoogle.com/)
 - [CSP Auditor - Burp Suite Extension](https://portswigger.net/bappstore/35237408a06043e9945a11016fcbac18)
@@ -191,31 +167,7 @@ Applications sometimes deploy CSP in `Report-Only` mode indefinitely. In such ca
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
+## Remediation
 
 Organizations should implement a strong, well-scoped Content Security Policy that meaningfully reduces the attack surface rather than simply satisfying compliance requirements.
 
@@ -265,15 +217,13 @@ base-uri 'none';
 
 Teams should adapt strict policies carefully, ensuring compatibility with application architecture while maintaining security objectives.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Content Security Policy in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-10; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy/
 - [OWASP Content Security Policy Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html)

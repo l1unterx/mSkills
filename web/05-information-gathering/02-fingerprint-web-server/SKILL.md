@@ -1,52 +1,28 @@
 ---
 name: fingerprint-web-server
-description: "Testing for Fingerprint Web Server (WSTG-INFO-02; WSTG 4.2 WSTG-INFO-02): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Identify the web server product and version from Server and X-Powered-By headers, header order and casing, responses to malformed or unusual requests, and default error pages, using curl, whatweb, Netcraft and Nikto. Use when you need to know what is serving the application before testing it."
 ---
 
 # Fingerprint Web Server
 
-> Part of **[05 Information Gathering](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[05 Information Gathering](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Determine the version and type of a running web server to enable further discovery of any known vulnerabilities.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INFO-02 — https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/
 - **WSTG 4.2:** WSTG-INFO-02 — Fingerprint Web Server
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Web server fingerprinting is the task of identifying the type and version of web server that a target is running on. While web server fingerprinting is often encapsulated in automated testing tools, it is important for researchers to understand the fundamentals of how these tools attempt to identify software, and why this is useful.
 
 Accurately discovering the type of web server that an application runs on can enable security testers to determine if the application is vulnerable to attack. In particular, servers running older versions of software without up-to-date security patches can be susceptible to known version-specific exploits.
 
-## 4. Attack Surface
-
-- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
-- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
-- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
-
-## 5. Prerequisites
-
-- A defined, authorized scope (which hosts, domains and IP ranges are in play).
-- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
-- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Techniques used for web server fingerprinting include [banner grabbing](https://en.wikipedia.org/wiki/Banner_grabbing), eliciting responses to malformed requests, and using automated tools to perform more robust scans that use a combination of tactics. The fundamental premise on which all these techniques operate is the same. They all strive to elicit some response from the web server which can then be compared to a database of known responses and behaviors, and thus matched to a known server type.
 
@@ -139,7 +115,6 @@ For example, here is the response to a request for the non-existent HTTP version
 ```sh
 GET / SANTA CLAUS/1.1
 
-
 HTTP/1.1 400 Bad Request
 Date: Tue, 15 Dec 2026 15:33:20 GMT
 Server: Apache/2.4.58 (Ubuntu)
@@ -164,7 +139,6 @@ Here is the response to the same request from Nginx.
 ```sh
 GET / SANTA CLAUS/1.1
 
-
 HTTP/1.1 400 Bad Request
 Server: nginx/1.24.0 (Ubuntu)
 Date: Tue, 15 Dec 2026 15:33:20 GMT
@@ -185,7 +159,6 @@ Here is the response to the same request from lighttpd.
 
 ```sh
 GET / SANTA CLAUS/1.1
-
 
 HTTP/1.0 400 Bad Request
 Content-Type: text/html
@@ -220,35 +193,7 @@ Here are some commonly-used scan tools that include web server fingerprinting fu
 - [Nmap](https://nmap.org/), an Open Source command-line tool that also has a GUI, [Zenmap](https://nmap.org/zenmap/).
 - [WhatWeb](https://github.com/urbanadventurer/WhatWeb) and [httpx](https://github.com/projectdiscovery/httpx) (`-tech-detect`), which identify web server software alongside other technologies (see [Fingerprint Web Application Framework](https://wstg.owasp.org/latest/05-Information_Gathering/08-Fingerprint_Web_Application_Framework/) for their broader tech-stack detection use).
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: `subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery). Always confirm automated results manually.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
-- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
-
-## 11. Vulnerability Verification
-
-- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
-- Record the exact URL, request and response that prove the exposure.
-
-## 12. False Positives
-
-- Default/placeholder pages and intentionally public files are not findings.
-- A version string in a header may be deliberately faked or set by a proxy.
-
-## 13. Common Mistakes
-
-- Going out of scope while pivoting through discovered subdomains or third parties.
-- Reporting discovery (an open directory) as impact without showing what it exposes.
-
-## 14. Remediation
+## Remediation
 
 While exposed server information is not necessarily in itself a vulnerability, it is information that can assist attackers in exploiting other vulnerabilities that may exist. Exposed server information can also lead attackers to find version-specific server vulnerabilities that can be used to exploit unpatched servers. For this reason it is recommended that some precautions be taken. These actions include:
 
@@ -256,14 +201,12 @@ While exposed server information is not necessarily in itself a vulnerability, i
 - Using a hardened [reverse proxy server](https://en.wikipedia.org/wiki/Proxy_server#Reverse_proxies) to create an additional layer of security between the web server and the internet.
 - Ensuring that web servers are kept up-to-date with the latest software and security patches.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Fingerprint Web Server in `<endpoint / parameter>`
 - **Severity:** Usually Informational to Low on its own; rises when it exposes credentials, internal hosts or source.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INFO-02 / WSTG 4.2 WSTG-INFO-02; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/05-Information_Gathering/02-Fingerprint_Web_Server/

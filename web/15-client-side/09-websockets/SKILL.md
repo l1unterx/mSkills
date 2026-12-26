@@ -1,28 +1,25 @@
 ---
 name: websockets
-description: "Testing for WebSockets (WSTG-CLNT-09; WSTG 4.2 WSTG-CLNT-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test WebSocket security: handshake Origin validation and cross-site WebSocket hijacking, transport confidentiality and integrity, input sanitization of messages, and per-message authorization. Use when the application keeps a ws:// or wss:// channel open."
 ---
 
 # WebSockets
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify the usage of WebSockets.
 - Assess its implementation by using the same tests on normal HTTP channels.
 - Verify that authentication and authorization are enforced for the handshake and for every subsequent frame, subscription, and pushed event.
 - Verify that Origin allowlisting uses exact scheme, host, and port comparison.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-09 — https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/
 - **WSTG 4.2:** WSTG-CLNT-10 — Testing WebSockets
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Traditionally, the HTTP protocol only allows one request/response per TCP connection. Asynchronous JavaScript and XML (AJAX) allows clients to send and receive data asynchronously (in the background without a page refresh) to the server, however, AJAX requires the client to initiate the requests and wait for the server responses (half-duplex).
 
@@ -40,27 +37,7 @@ WebSockets can be used over unencrypted TCP or over encrypted TLS. To use unencr
 
 As with any data originating from untrusted sources, the data should be properly sanitized and encoded. See also [A05:2025 Injection](https://owasp.org/Top10/2025/A05_2025-Injection/) (includes XSS).
 
-## 4. Attack Surface
-
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
-
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing
 
@@ -74,12 +51,12 @@ As with any data originating from untrusted sources, the data should be properly
    - Browsers send a lowercase `Origin`. Focus on values a real browser or embed can produce: the exact allowed origin, a malicious prefix or suffix that still matches a loose check (`https://attackerallowed.example` / `https://allowed.example.attacker.test`), an unexpected port, an IDNA/punycode twin, scheme mismatches (`http` versus `https`), and `Origin: null` from a sandboxed iframe. The server must compare a parsed scheme, host, and port, not a substring or loose regular expression.
 3. Confidentiality and Integrity.
    - Check that the WebSocket connection is using TLS to transport sensitive information `wss://`.
-   - Check the HTTPS Implementation for security issues (such as a valid certificate, BEAST, CRIME, and RC4). Refer to the [Weak Transport Layer Security](https://wstg.owasp.org/latest/15-Client-side/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/) section of this guide.
+   - Check the HTTPS Implementation for security issues (such as a valid certificate, BEAST, CRIME, and RC4). Refer to the [Weak Transport Layer Security](https://wstg.owasp.org/latest/13-Weak_Cryptography/01-Weak_Transport_Layer_Security/) section of this guide.
 4. Authentication.
-   - WebSockets do not handle authentication, normal black-box authentication tests should be carried out. Refer to the [Authentication Testing](https://wstg.owasp.org/latest/15-Client-side/08-Authentication/README/) sections of this guide.
+   - WebSockets do not handle authentication, normal black-box authentication tests should be carried out. Refer to the [Authentication Testing](https://wstg.owasp.org/latest/08-Authentication/README/) sections of this guide.
    - If the handshake carries a token in the URL, query string, or first message, confirm it is not logged by intermediaries and that it expires with the HTTP session.
 5. Authorization.
-   - WebSockets do not handle authorization by themselves. Apply the [Authorization Testing](https://wstg.owasp.org/latest/15-Client-side/09-Authorization/README/) tests to the handshake and to individual frames. A successful low-privilege connection must not imply access to every topic, room, tenant, or object on that socket.
+   - WebSockets do not handle authorization by themselves. Apply the [Authorization Testing](https://wstg.owasp.org/latest/09-Authorization/README/) tests to the handshake and to individual frames. A successful low-privilege connection must not imply access to every topic, room, tenant, or object on that socket.
    - Connect with two tester-owned accounts that have different roles or object membership.
    - Capture a legitimate subscribe, join, listen, or GraphQL subscription frame from account A.
    - Replay it on account B's connection after substituting user, session, room, channel, tenant, conversation, or object identifiers.
@@ -87,7 +64,7 @@ As with any data originating from untrusted sources, the data should be properly
    - After logout, password change, role removal, or token expiry on one device, verify that the still-open socket stops accepting privileged frames and stops receiving private events. Reconnect with the revoked credential and confirm the handshake or first authenticated frame is denied.
    - If the application also exposes HTTP or long-poll fallbacks for the same events, compare authorization decisions across transports.
 6. Input Sanitization.
-   - Use [ZAP's](https://www.zaproxy.org) WebSocket tab to replay and fuzz WebSocket requests and responses. Refer to the [Injection Testing](https://wstg.owasp.org/latest/15-Client-side/11-Injection/README/) section of this guide.
+   - Use [ZAP's](https://www.zaproxy.org) WebSocket tab to replay and fuzz WebSocket requests and responses. Refer to the [Injection Testing](https://wstg.owasp.org/latest/11-Injection/README/) section of this guide.
 
 #### Per-Message Authorization
 
@@ -119,7 +96,7 @@ wscat -c wss://example.com/ws -o https://attacker.example -H "Cookie: session=SE
 
 Gray-box testing is similar to black-box testing. In gray-box testing, the pentester has partial knowledge of the application. The only difference here is that you may have API documentation for the application being tested which includes the expected WebSocket request and responses.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Zed Attack Proxy (ZAP)](https://www.zaproxy.org)
 - [Burp Suite](https://portswigger.net/burp), whose WebSockets history and Repeater can intercept, modify, and replay messages
@@ -127,43 +104,21 @@ Gray-box testing is similar to black-box testing. In gray-box testing, the pente
 
 Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
 
-## 9. Practical Examples
+## Remediation
 
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
+- Validate the `Origin` header on the handshake against an exact allowlist; the same-origin policy does not apply to WebSockets.
+- Use `wss://` only, and require an authenticated session plus a per-connection token that is not an ambient cookie.
+- Authorize every message, not just the handshake — connection-time authorization goes stale.
+- Validate and encode message content on both ends; treat inbound messages as untrusted input.
+- Apply per-connection rate and size limits, and close connections on protocol violations.
 
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** WebSockets in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-09 / WSTG 4.2 WSTG-CLNT-10; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/
 - [HTML5 Rocks - Introducing WebSockets: Bringing Sockets to the Web](https://web.dev/articles/websockets-basics)

@@ -1,26 +1,23 @@
 ---
 name: circumvention-of-work-flows
-description: "Testing for Circumvention of Work Flows (WSTG-BUSL-06; WSTG 4.2 WSTG-BUSL-06): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test multi-step processes out of order: skipping steps, replaying earlier ones, abusing state transitions, driving the flow through AI assistants and tool calls, and idempotency and asynchronous handling. Use on checkout, onboarding, approval and any sequenced flow."
 ---
 
 # Circumvention of Work Flows
 
-> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[14 Business Logic](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review the project documentation for methods to skip or go through steps in the application process in a different order from the intended business logic flow.
 - Develop a misuse case and try to circumvent every logic flow identified.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-BUSL-06 — https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/
 - **WSTG 4.2:** WSTG-BUSL-06 — Testing for the Circumvention of Work Flows
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Workflow vulnerabilities involve any type of vulnerability that allows the attacker to misuse an application/system in a way that will allow them to circumvent (not follow) the designed/intended workflow.
 
@@ -40,27 +37,7 @@ Many users receive some type of "club/loyalty points" for purchases from grocery
 
 An electronic bulletin board system may be designed to ensure that initial posts do not contain profanity based on a list that the post is compared against. If a word on a deny list is found in the user entered text the submission is not posted. But, once a submission is posted the submitter can access, edit, and change the submission contents to include words included in the profanity/deny list since on edit the posting is never compared again. Keeping this in mind, attackers may open an initial blank or minimal discussion then add in whatever they like as an update.
 
-## 4. Attack Surface
-
-- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
-- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
-- File uploads and any trust placed in client-side validation.
-
-## 5. Prerequisites
-
-- A working test account and a clear understanding of the intended workflow and rules.
-- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Method 1
 
@@ -137,47 +114,19 @@ To test for this condition:
 - Cancel or abort the workflow after an intermediate side effect (such as a reservation or credit) but before the final step, and verify that the side effect is rolled back or compensated.
 - Repeat skipped-step and replay attempts against older versions or alternate endpoints that provide the same function.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Compare the outcome of the abused flow against the intended business rule, not a technical error.
-- Look for the application accepting states it should reject (negative totals, skipped steps).
-
-## 11. Vulnerability Verification
-
-- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
-
-## 12. False Positives
-
-- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
-
-## 13. Common Mistakes
-
-- Placing real orders / moving real money; always use test data and confirm it is non-production.
-- Describing the trick without tying it to concrete business impact.
-
-## 14. Remediation
+## Remediation
 
 The application must be self-aware and have checks in place ensuring that the users complete each step in the work flow process in the correct order and prevent attackers from circumventing/skipping/or repeating any steps/processes in the workflow. Test for workflow vulnerabilities involves developing business logic abuse/misuse cases with the goal of successfully completing the business process while not completing the correct steps in the correct order.
 
 Maintain workflow state on the server and base the validity of each action on that stored state, never on client-supplied status or step parameters. Define the permitted state transitions explicitly and reject any request that does not match the current state. Where duplicate execution would violate the business rules, make state-changing operations idempotent by using idempotency keys or an equivalent deduplication mechanism, and design asynchronous handlers to tolerate duplicate, delayed, or out-of-order messages. Some operations are intentionally repeatable and do not need this. Use transactions or compensating actions so that partial failures do not leave exploitable intermediate states. Re-check authorization and eligibility at every step, and apply the same rules to every entry point, including the web interface, all API versions, and AI tool calls.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Circumvention of Work Flows in `<endpoint / parameter>`
 - **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-BUSL-06 / WSTG 4.2 WSTG-BUSL-06; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/06-Circumvention_of_Work_Flows/
 - [OWASP Abuse Case Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Abuse_Case_Cheat_Sheet.html)
@@ -189,9 +138,9 @@ Maintain workflow state on the server and base the validity of each action on th
 
 **Related test cases:**
 
-- [Directory Traversal and File Include](https://wstg.owasp.org/latest/14-Business_Logic/09-Authorization/01-Directory_Traversal_File_Include/)
-- [Bypassing Authorization Schema](https://wstg.owasp.org/latest/14-Business_Logic/09-Authorization/02-Bypassing_Authorization_Schema/)
-- [Session Management Schema](https://wstg.owasp.org/latest/14-Business_Logic/10-Session_Management/01-Session_Management_Schema/)
+- [Directory Traversal and File Include](https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/)
+- [Bypassing Authorization Schema](https://wstg.owasp.org/latest/09-Authorization/02-Bypassing_Authorization_Schema/)
+- [Session Management Schema](https://wstg.owasp.org/latest/10-Session_Management/01-Session_Management_Schema/)
 - [Business Logic Data Validation](https://wstg.owasp.org/latest/14-Business_Logic/01-Business_Logic_Data_Validation/)
 - [Ability to Forge Requests](https://wstg.owasp.org/latest/14-Business_Logic/02-Ability_to_Forge_Requests/)
 - [Integrity Checks](https://wstg.owasp.org/latest/14-Business_Logic/03-Integrity_Checks/)

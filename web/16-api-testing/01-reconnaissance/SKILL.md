@@ -1,31 +1,28 @@
 ---
 name: reconnaissance
-description: "Testing for API Reconnaissance (WSTG-APIT-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Discover an API and its surface: public and private endpoints, OpenAPI/Swagger and other documentation, API directories, well-known paths and robots.txt, GitHub dorking, spidering, and analysis of intercepted traffic. Use as the first step of any API assessment."
 ---
 
 # API Reconnaissance
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Find all API endpoints supported by the back-end server code, documented or undocumented.
 - Find all parameters for each endpoint supported by the back-end server, documented or undocumented.
 - Discover interesting data related to APIs in HTML and JavaScript sent to clients.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-01 — https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Reconnaissance is an important step in any pentesting engagement. This includes API pentesting. Reconnaissance significantly enhances the effectiveness of the testing process by gathering information about the API and developing an understanding of the target. This phase not only increases the likelihood of discovering critical security issues but also ensures a comprehensive evaluation of the APIs' security posture.
 
-This guide has a section on [Information Gathering](https://wstg.owasp.org/latest/16-API_Testing/05-Information_Gathering/README/) which can apply when auditing APIs. However, there are some differences. Security researchers often focus on specific areas, and searching this guide for the sections that apply can be time consuming. To ensure the researcher has a single location to focus on APIs this section concentrates on those items that apply to APIs and provides references to supporting content elsewhere in the guide.
+This guide has a section on [Information Gathering](https://wstg.owasp.org/latest/05-Information_Gathering/README/) which can apply when auditing APIs. However, there are some differences. Security researchers often focus on specific areas, and searching this guide for the sections that apply can be time consuming. To ensure the researcher has a single location to focus on APIs this section concentrates on those items that apply to APIs and provides references to supporting content elsewhere in the guide.
 
 ### API Types
 
@@ -43,27 +40,7 @@ Public APIs may also be documented on shared libraries or directories of APIs.
 
 The visibility of private APIs depends on who the intended consumer is. An API can be private, but only accessible to subscribed clients (also known as `partners`) or only accessible to internal clients, such as other departments within the same company. Finding private APIs using reconnaissance techniques is also important. These APIs can be discovered using a number of techniques, which are discussed below.
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Find the Documentation
 
@@ -101,7 +78,7 @@ If documentation is not readily apparent, then you can actively search the targe
 
 This file may provide additional clues to path structure or API endpoints.
 
-The [Information Gathering](https://wstg.owasp.org/latest/16-API_Testing/05-Information_Gathering/README/) section refers to robots.txt in several cases including WSTG-INFO-01, WSTG-INFO-03, WSTG-INFO-05, and WSTG-INFO-08.
+The [Information Gathering](https://wstg.owasp.org/latest/05-Information_Gathering/README/) section refers to robots.txt in several cases including WSTG-INFO-01, WSTG-INFO-03, WSTG-INFO-05, and WSTG-INFO-08.
 
 ### GitDorking
 
@@ -139,7 +116,7 @@ Analyze the collected requests to identify non-standard or hidden parameters:
 
 ### Google Dorking
 
-Using passive reconnaissance techniques such as Google Dorking with directives such as `site` and `inurl` allows you to tailor a search for common API keywords that the Google indexer may have found. Review [Conduct Search Engine Reconnaissance for Information Leakage](https://wstg.owasp.org/latest/16-API_Testing/05-Information_Gathering/01-Conduct_Search_Engine_Reconnaissance_for_Information_Leakage/) for additional information.
+Using passive reconnaissance techniques such as Google Dorking with directives such as `site` and `inurl` allows you to tailor a search for common API keywords that the Google indexer may have found. Review [Conduct Search Engine Reconnaissance for Information Leakage](https://wstg.owasp.org/latest/05-Information_Gathering/01-Conduct_Search_Engine_Reconnaissance_for_Information_Leakage/) for additional information.
 
 Here are a few API specific examples:
 
@@ -165,7 +142,7 @@ To discover older versions, use the `Wayback Machine` to help find older endpoin
 
 ### The Client-Side Application
 
-An excellent source of API and other information is the HTML and JavaScript that the server sends to the client. Sometimes, the client application leaks sensitive information including APIs and secrets. The [Review Web Page Content for Information Leakage](https://wstg.owasp.org/latest/16-API_Testing/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/) section has some general information for reviewing web content for leakage. This section focuses on reviewing the JavaScript content for API-related secrets.
+An excellent source of API and other information is the HTML and JavaScript that the server sends to the client. Sometimes, the client application leaks sensitive information including APIs and secrets. The [Review Web Page Content for Information Leakage](https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/) section has some general information for reviewing web content for leakage. This section focuses on reviewing the JavaScript content for API-related secrets.
 
 There are a variety of tools that help extract sensitive information from JavaScript transmitted to the browser. These tools are typically based on one of two approaches: Regular Expressions or Abstract Syntax Trees (AST). Then there are generalized tools that help organize or manage JS files for investigation by AST and Regular Expression tools.
 
@@ -193,7 +170,7 @@ Regular expression is more straightforward by searching JS or HTML content for k
 
 ### Server-Side Source Code
 
-If you have access to the server-side source code, extract the endpoints from it. [OWASP Noir](https://owasp.org/projects/noir) parses the routing code of many web frameworks and lists every endpoint with its methods and parameters, including internal or deprecated APIs that no current client calls. See [Identify Application Entry Points](https://wstg.owasp.org/latest/16-API_Testing/05-Information_Gathering/06-Identify_Application_Entry_Points/#owasp-noir) for a walkthrough of the tool.
+If you have access to the server-side source code, extract the endpoints from it. [OWASP Noir](https://owasp.org/projects/noir) parses the routing code of many web frameworks and lists every endpoint with its methods and parameters, including internal or deprecated APIs that no current client calls. See [Identify Application Entry Points](https://wstg.owasp.org/latest/05-Information_Gathering/06-Identify_Application_Entry_Points/#owasp-noir) for a walkthrough of the tool.
 
 For API testing, export the results as OpenAPI. This command writes an OpenAPI 3.0 document for every endpoint in the [OWASP RailsGoat](https://github.com/OWASP/railsgoat) source code:
 
@@ -259,7 +236,7 @@ naabu -p - -rate 2000 -c 50 -retries 2 -warm-up-time 1 -silent -host api.example
 
 Running this scan first, and Nmap's slower full service-detection scan only against the ports naabu reports as open, considerably reduces total scan time compared to a direct full-range Nmap scan. See [Improving Port Scans Against API Servers](https://danaepp.com/improving-port-scans-against-api-servers) for further tuning guidance specific to API targets, including why CONNECT scans can outperform SYN scans under high concurrency, and how to avoid missing services due to rate-limiting or firewalling.
 
-Also see [Attack Surface Identification](https://wstg.owasp.org/latest/16-API_Testing/05-Information_Gathering/04-Attack_Surface_Identification/) for further discussion of non-standard port discovery.
+Also see [Attack Surface Identification](https://wstg.owasp.org/latest/05-Information_Gathering/04-Attack_Surface_Identification/) for further discussion of non-standard port discovery.
 
 ### Active Fuzzing
 
@@ -291,47 +268,21 @@ Gobuster example:
 
 When fuzzing authenticated APIs, replay the same authentication and session handling that the target expects. Include custom tokens, non-standard authorization headers, signed request metadata, or cookies as required, otherwise tools may produce false negatives by never reaching the application logic. If the mechanism uses dynamic fields (for example timestamps, nonces, or body-bound signatures), recompute those values for each mutated request, typically through pre-request scripting or proxy/request interceptors.
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`. Always confirm automated results manually.
+- Publish only the documentation you intend to be public; keep internal schemas, Swagger/OpenAPI UIs and GraphQL introspection off production or behind authentication.
+- Remove decommissioned and pre-release endpoints rather than leaving them unlinked — unreferenced is not unreachable.
+- Keep secrets out of client bundles, mobile apps and public repositories; rotate anything that has been committed.
+- Return uniform responses for unknown routes so valid endpoints cannot be distinguished from invalid ones.
+- Maintain an inventory of every exposed API and version, and retire old versions on a schedule.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** API Reconnaissance in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-01; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/
 ### OWASP Resources

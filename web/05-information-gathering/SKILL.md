@@ -5,17 +5,9 @@ description: Information Gathering — overview and test index for authorized we
 
 # Information Gathering Testing
 
-> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) first. Each test below is standardized to the 16-section skill format.
+> Authorized testing only — read the [rules of engagement](../../CLAUDE.md) and the [shared methodology](../../references/methodology.md) first.
 
 Source: OWASP Web Security Testing Guide — https://wstg.owasp.org/latest/05-Information_Gathering/
-
-You can only test what you can find. Before a tester can assess authentication, authorization, business logic, or any other area of an application, they must first identify what is actually in scope: the applications, hosts, endpoints, and technologies that make up the attack surface. Assets that are never discovered are never tested, regardless of how thorough the rest of the assessment is.
-
-Information gathering and discovery is therefore the foundation of any web application security assessment. It combines passive reconnaissance (which does not directly interact with the target) with active enumeration (which does) to build as complete a picture as possible of what is exposed, how it is exposed, and what technologies are involved.
-
-Contemporary assessments commonly combine passive subdomain enumeration (`subfinder`, Amass passive), live-host probing (`httpx`), Certificate Transparency, archive URL collection (`gau`, `waybackurls`, `waymore`), JavaScript analysis (`jsluice`, LinkFinder), and targeted content discovery (`ffuf`, `feroxbuster`, Kiterunner). See the individual INFO scenarios and the [API Reconnaissance](https://wstg.owasp.org/latest/05-Information_Gathering/16-API_Testing/01-Reconnaissance/) chapter for concrete examples.
-
-Always stay within the defined scope of the engagement.
 
 ## Tests in this section
 
@@ -29,8 +21,51 @@ Always stay within the defined scope of the engagement.
 - [08 Fingerprint Web Application Framework](08-fingerprint-web-application-framework/SKILL.md) — WSTG-INFO-08
 - [09 Map Application Architecture](09-map-application-architecture/SKILL.md) — WSTG-INFO-09
 
+## Testing notes for this section
+
+Applies to every test below; individual skills document only what is specific to them.
+
+### Where to look
+
+- Public DNS, subdomains, certificates (CT logs), cloud buckets, and third-party assets.
+- Search-engine and archive caches, exposed metafiles (`robots.txt`, `sitemap.xml`, `.well-known/`).
+- HTTP response headers, error pages, comments and JavaScript that leak stack, framework or version data.
+
+### Prerequisites
+
+- A defined, authorized scope (which hosts, domains and IP ranges are in play).
+- Passive-recon tools (`whatweb`, `subfinder`, `httpx`, `curl`) and a browser.
+- Agreement on whether active enumeration (directory brute-forcing, scanning) is permitted.
+
+### Reading responses
+
+- Compare observed banners/headers against the vendor's real versions; fingerprints can be spoofed.
+- Treat archived/cached data as possibly stale — confirm it still exists live before reporting.
+
+### Verifying a finding
+
+- Re-fetch the asset directly (not via cache) to confirm it is reachable and current.
+- Record the exact URL, request and response that prove the exposure.
+
+### Common false positives
+
+- Default/placeholder pages and intentionally public files are not findings.
+- A version string in a header may be deliberately faked or set by a proxy.
+
+### Mistakes to avoid
+
+- Going out of scope while pivoting through discovered subdomains or third parties.
+- Reporting discovery (an open directory) as impact without showing what it exposes.
+
+### Tooling
+
+`subfinder`/`amass` (subdomains), `httpx` (live hosts), `whatweb`/`nuclei` (fingerprint & exposures), `ffuf`/`feroxbuster` (content discovery).
+
+Always confirm automated results by hand.
+
 ## Section resources
 
+- [Shared methodology](../../references/methodology.md)
 - [Master WSTG checklist](../../checklists/wstg-checklist.md)
 - [dev ↔ WSTG 4.2 ID mapping](../../references/wstg-4.2-mapping.md)
 - [Report templates](../../templates/)

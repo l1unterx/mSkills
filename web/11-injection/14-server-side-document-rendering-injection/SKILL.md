@@ -1,27 +1,24 @@
 ---
 name: server-side-document-rendering-injection
-description: "Testing for Server-side Document Rendering Injection (WSTG-INJT-14): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test server-side rendering features for injection: HTML-to-PDF and Office generators, SVG processing, headless browsers reachable as SSRF, and XSLT transformation. Use when the application turns user content into a document or image."
 ---
 
 # Server-side Document Rendering Injection
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify features that render user-controlled content into documents or images on the server.
 - Identify the rendering engine and determine whether it processes HTML, CSS, JavaScript, external resources or style sheets supplied by the user.
 - Assess whether the renderer can be used to read local files, reach internal services or run code.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-14 — https://wstg.owasp.org/latest/11-Injection/14-Server-side_Document_Rendering_Injection/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Many applications turn user-supplied content into documents on the server: invoices, tickets and reports as PDF, web pages as images, uploaded SVG files as thumbnails, office documents converted to PDF, or XML transformed with XSLT. To do this they pass the content to a rendering engine, such as a headless browser driven by Puppeteer or Playwright, an HTML to PDF library, an image conversion tool, an office suite running without a user interface, or an XSLT processor.
 
@@ -34,28 +31,7 @@ These engines are much more capable than the application usually needs. A headle
 
 Examples include the [dompdf font cache issue (CVE-2022-28368)](https://positive.security/blog/dompdf-rce), where an injected `@font-face` rule could make the library store a PHP file in its font cache, which can be run if that directory is reachable from the web, and [ImageTragick (CVE-2016-3714)](https://imagetragick.com/), where crafted images led to command execution in ImageMagick. wkhtmltopdf, which is still widely used, is built on QtWebKit, which Qt removed in 2016, and the project's repository has been archived. It only [blocks local file access by default since version 0.12.6](https://github.com/wkhtmltopdf/wkhtmltopdf/releases/tag/0.12.6).
 
-## 4. Attack Surface
-
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
-
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Find Rendering Features
 
@@ -94,44 +70,18 @@ Converting files also uses a rendering engine:
 - Image conversion tools that guess the format from the content may parse formats the application does not expect. Check the version of the tool against known vulnerabilities, such as ImageTragick for ImageMagick.
 - Office documents converted on the server can contain links to external images, linked objects and fields that are fetched or evaluated during conversion.
 
-Combine these checks with [Upload of Malicious Files](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/09-Upload_of_Malicious_Files/) where the content is uploaded.
+Combine these checks with [Upload of Malicious Files](https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/) where the content is uploaded.
 
 ### XSLT
 
 If the application accepts XML and applies an XSLT style sheet, check whether the style sheet itself, or part of it, can be supplied by the user. An attacker-controlled style sheet can read files with the `document()` function and, in some processors, call extension functions that run code. Send a style sheet that outputs `system-property('xsl:vendor')` to identify the processor, then test what its extension functions allow.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ExifTool](https://exiftool.org/), to read document metadata
 - A server under your control, or an out-of-band interaction service, to see requests made by the renderer
 
-Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
-
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
+## Remediation
 
 - Escape user input for the format being rendered, the same way as for output to a browser, so it is treated as text rather than markup.
 - Disable features the conversion does not need, such as JavaScript, remote resources, local file access and external entities.
@@ -140,15 +90,13 @@ No standalone examples; apply the payloads/requests from Manual Testing to the s
 - Keep the rendering engine up to date, and replace engines that are no longer maintained.
 - Do not accept style sheets from users. Where XSLT is required, disable extension functions and external document access.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Server-side Document Rendering Injection in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-14; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/14-Server-side_Document_Rendering_Injection/
 - [Positive Security: dompdf RCE through font cache poisoning (CVE-2022-28368)](https://positive.security/blog/dompdf-rce)
@@ -162,4 +110,4 @@ No standalone examples; apply the payloads/requests from Manual Testing to the s
 - [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
 - [Server-side Template Injection](https://wstg.owasp.org/latest/11-Injection/07-Server-side_Template_Injection/)
 - [XML Injection](https://wstg.owasp.org/latest/11-Injection/10-XML_Injection/)
-- [Upload of Malicious Files](https://wstg.owasp.org/latest/11-Injection/14-Business_Logic/09-Upload_of_Malicious_Files/)
+- [Upload of Malicious Files](https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/)

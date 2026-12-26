@@ -1,28 +1,25 @@
 ---
 name: rate-limiting-and-resource-consumption
-description: "Testing for API Rate Limiting and Resource Consumption (WSTG-APIT-06): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test rate limiting and resource bounds: detect limit headers and behavior, attempt bypass via header spoofing, path and method variation and parameter pollution, and probe pagination, batch and bulk operations. Needs sign-off — it generates load."
 ---
 
 # API Rate Limiting and Resource Consumption
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Verify that per-client and per-endpoint rate limits are enforced.
 - Identify bypass techniques for existing rate limits.
 - Confirm that pagination, batch operations, and query complexity are bounded.
 - Verify that upload size, response size, and timeout controls exist.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-06 — https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 APIs without rate limits, request size limits, or query complexity controls are exposed to denial of service and resource exhaustion. Unlike traditional web applications that serve rendered pages, APIs return structured data and accept programmatic access, making automated abuse straightforward.
 
@@ -36,27 +33,7 @@ Common weaknesses include:
 
 This article corresponds to OWASP API Security Top 10 [API4:2023 Unrestricted Resource Consumption](https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/).
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Run resource-exhaustion tests (large uploads, inflated batches, high concurrency, broad date ranges) only in agreed test windows or staging environments. These tests can degrade production service for real users.
 
@@ -117,7 +94,7 @@ curl -s -o /dev/null -w "%{http_code}\n" \
   https://api.example.com/v1/users/me
 ```
 
-For related IP-spoofing and lockout bypass techniques, see [Weak Lock Out Mechanism](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/02-Weak_Lock_Out_Mechanism/) and [Testing Multi-Factor Authentication](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/10-Multi-Factor_Authentication/). Test each of these headers with a different documentation address ([RFC 5737](https://www.rfc-editor.org/rfc/rfc5737)):
+For related IP-spoofing and lockout bypass techniques, see [Weak Lock Out Mechanism](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/) and [Testing Multi-Factor Authentication](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/). Test each of these headers with a different documentation address ([RFC 5737](https://www.rfc-editor.org/rfc/rfc5737)):
 
 - `X-Forwarded-For`
 - `X-Real-IP`
@@ -173,7 +150,7 @@ Insecure behavior: a `200 OK` on a path variant after the rate limit was trigger
 
 ### Bypass via Parameter Pollution
 
-Test whether the rate limiter and the application parse request bodies differently. If the rate limiter keys on the first occurrence of a field but the application uses the last, an attacker can bypass per-account rate limits. For background on parser-differential attacks, see [HTTP Parameter Pollution](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/18-HTTP_Parameter_Pollution/).
+Test whether the rate limiter and the application parse request bodies differently. If the rate limiter keys on the first occurrence of a field but the application uses the last, an attacker can bypass per-account rate limits. For background on parser-differential attacks, see [HTTP Parameter Pollution](https://wstg.owasp.org/latest/11-Injection/18-HTTP_Parameter_Pollution/).
 
 Trigger the rate limit by repeatedly sending failed logins for `real@example.com` until `429` is returned, then test:
 
@@ -271,7 +248,7 @@ Scale to 100, 500, 1000 batched queries and observe whether the server rejects o
 
 ### Test File Upload Size and Count Limits
 
-For zip bombs and other malicious file tests, see [Upload of Malicious Files](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/09-Upload_of_Malicious_Files/). For per-function abuse limits, see [Number of Times a Function Can Be Used Limits](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/). The following tests cover API-specific size and count limits.
+For zip bombs and other malicious file tests, see [Upload of Malicious Files](https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/). For per-function abuse limits, see [Number of Times a Function Can Be Used Limits](https://wstg.owasp.org/latest/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/). The following tests cover API-specific size and count limits.
 
 ```bash
 # Generate a large file
@@ -336,7 +313,7 @@ APIs backed by Artificial Intelligence (AI) models or automated processing pipel
 
 In an agreed test window or staging environment, verify that usage and compute quotas are enforced per authenticated user or tenant account rather than relying on client-controlled headers, IP rotation, or disposable anonymous sessions.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ZAP](https://www.zaproxy.org/) - Intercepting proxy with a fuzzer and scripting support for sending bursts of requests and replaying variations.
 - [Burp Suite](https://portswigger.net/burp) - Intercepting proxy with Repeater and Intruder for triggering and bypassing rate limits.
@@ -349,31 +326,7 @@ In an agreed test window or staging environment, verify that usage and compute q
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Implement per-client, per-endpoint rate limits. Return rate limit headers (the common `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` or the IETF draft `RateLimit`, `RateLimit-Policy`).
 - Key rate limits on authenticated user identity, not only source IP. Ignore client-supplied IP headers for rate limiting decisions.
@@ -385,15 +338,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Configure server-side request timeouts and per-client connection limits.
 - See the [OWASP REST Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** API Rate Limiting and Resource Consumption in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-06; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/06-Rate_Limiting_and_Resource_Consumption/
 - [RFC 9110: HTTP Semantics](https://www.rfc-editor.org/rfc/rfc9110)
@@ -409,8 +360,8 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 **Related test cases:**
 
 - [GraphQL (WSTG-APIT-08)](https://wstg.owasp.org/latest/16-API_Testing/08-GraphQL/)
-- [HTTP Parameter Pollution](https://wstg.owasp.org/latest/16-API_Testing/11-Injection/18-HTTP_Parameter_Pollution/)
-- [Weak Lock Out Mechanism](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/02-Weak_Lock_Out_Mechanism/)
-- [Testing Multi-Factor Authentication](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/10-Multi-Factor_Authentication/)
-- [Number of Times a Function Can Be Used Limits](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/)
-- [Upload of Malicious Files](https://wstg.owasp.org/latest/16-API_Testing/14-Business_Logic/09-Upload_of_Malicious_Files/)
+- [HTTP Parameter Pollution](https://wstg.owasp.org/latest/11-Injection/18-HTTP_Parameter_Pollution/)
+- [Weak Lock Out Mechanism](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/)
+- [Testing Multi-Factor Authentication](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/)
+- [Number of Times a Function Can Be Used Limits](https://wstg.owasp.org/latest/14-Business_Logic/05-Number_of_Times_a_Function_Can_Be_Used_Limits/)
+- [Upload of Malicious Files](https://wstg.owasp.org/latest/14-Business_Logic/09-Upload_of_Malicious_Files/)

@@ -1,51 +1,28 @@
 ---
 name: insecure-direct-object-references
-description: "Testing for Insecure Direct Object References (WSTG-ATHZ-04; WSTG 4.2 WSTG-ATHZ-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test whether object identifiers are authorized per request: tamper with IDs, filenames and paths in parameters, bodies and APIs to reach other users' records, files and functions — including identifiers passed through AI assistants and tool calls. Use whenever a request names an object the user claims to own."
 ---
 
 # Insecure Direct Object References
 
-> Part of **[09 Authorization](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[09 Authorization](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify points where object references may occur.
 - Assess the access control measures and if they're vulnerable to IDOR.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ATHZ-04 — https://wstg.owasp.org/latest/09-Authorization/04-Insecure_Direct_Object_References/
 - **WSTG 4.2:** WSTG-ATHZ-04 — Testing for Insecure Direct Object References
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Insecure Direct Object References (IDOR) occur when an application provides direct access to objects based on user-supplied input. As a result of this vulnerability attackers can bypass authorization and access resources in the system directly, for example database records or files.
 Insecure Direct Object References allow attackers to bypass authorization and access resources directly by modifying the value of a parameter used to directly point to an object. Such resources can be database entries belonging to other users, files in the system, and more. This is caused by the fact that the application takes user supplied input and uses it to retrieve an object without performing sufficient authorization checks.
 
-## 4. Attack Surface
-
-- Every object reference (IDs, filenames, paths) and every privileged action or endpoint.
-- Horizontal (other users' data) and vertical (higher-role) access boundaries.
-- Direct object access, directory traversal, and hidden/forced-browsing endpoints.
-
-## 5. Prerequisites
-
-- Two accounts at different privilege levels (and two same-level accounts for horizontal tests).
-- A proxy to capture and replay requests; the app mapped so you know which action needs which role.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 To test for this vulnerability the tester first needs to map out all locations in the application where user input is used to reference objects directly. For example, locations where user input is used to access a database row, a file, application pages and more. Next the tester should modify the value of the parameter used to reference objects and assess whether it is possible to retrieve objects belonging to other users or otherwise bypass authorization.
 
@@ -101,7 +78,7 @@ In this case, the value of the `menuitem` parameter is used to tell the applicat
 
 In the above examples the modification of a single parameter is sufficient. However, sometimes the object reference may be split between more than one parameter, and testing should be adjusted accordingly.
 
-For tenant-specific responses that pass through a shared cache, see [Verify Tenant Isolation](https://wstg.owasp.org/latest/09-Authorization/06-Configuration_and_Deployment_Management/14-Web_Cache_Poisoning/#verify-tenant-isolation).
+For tenant-specific responses that pass through a shared cache, see [Verify Tenant Isolation](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/14-Web_Cache_Poisoning/#verify-tenant-isolation).
 
 ### Object References Triggered Through AI Assistants and Tool Calls
 
@@ -120,47 +97,21 @@ To test for this case:
 - Test variations in phrasing (for example, requesting a summary, status check, or comparison across multiple IDs) to distinguish prompt-level refusals from genuine server-side authorization enforcement.
 - Inspect network traffic where visible (or verify via User B's account) to confirm whether the back-end API validates object ownership against User A's session rather than trusting the AI service token.
 
-## 8. Automated Testing
+## Remediation
 
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater, Autorize/Auth Analyzer extensions), `ffuf` for IDOR ranges and forced browsing. Always confirm automated results manually.
+- Authorize every object access against the authenticated session: `WHERE id = ? AND owner_id = ?`, enforced in the data layer rather than the controller.
+- Prefer indirect references — per-session or per-user mapping tables — where exposing the real key adds no value. Treat this as defense in depth, not as the control.
+- Unpredictable identifiers (UUIDv4) reduce discovery but do not authorize; keep the ownership check regardless.
+- Apply the same check to every method and representation of the object: `GET`, `PUT`, `PATCH`, `DELETE`, exports, and API and GraphQL variants.
+- Where an AI assistant or service account calls internal APIs, propagate the end user's identity and authorize per object; do not rely on a shared privileged token.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- A successful privileged response for a low-privilege session is the signal — compare to the denied baseline.
-- Check the body, not just the status code: some apps return 200 with empty/filtered data.
-
-## 11. Vulnerability Verification
-
-- Replay one user's request in another user's session (swap only the auth token) and show the data returned.
-- Confirm the access is real (the returned object belongs to the other user), not a generic page.
-
-## 12. False Positives
-
-- Access to data the role is legitimately allowed to see is not IDOR.
-- A 200 that returns an error page or empty object is not confirmed access.
-
-## 13. Common Mistakes
-
-- Modifying or deleting other users' real data to 'prove' access instead of read-only proof.
-- Testing with a single account and assuming, rather than demonstrating, the boundary.
-
-## 14. Remediation
-
-Remove the root cause for this class of issue (validate, encode, authorize or configure correctly as appropriate) and retest. See the WSTG page above and the [OWASP Cheat Sheet Series](https://cheatsheetseries.owasp.org/).
-
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Insecure Direct Object References in `<endpoint / parameter>`
 - **Severity:** Broken access control is frequently High-Critical (OWASP Top 10 A01).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ATHZ-04 / WSTG 4.2 WSTG-ATHZ-04; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/09-Authorization/04-Insecure_Direct_Object_References/
 - [OWASP AI Testing Guide](https://owasp.org/projects/ai-testing-guide)

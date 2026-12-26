@@ -1,13 +1,13 @@
 ---
 name: authentication-mechanisms
-description: "Testing for Testing API Authentication Mechanisms (WSTG-APIT-05): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test API authentication: OAuth 2.0 scope escalation and implicit-flow token exposure, API key transmission, scoping, rotation and revocation, and token validation at the edge versus the service. Use when assessing how an API identifies its callers."
 ---
 
 # Testing API Authentication Mechanisms
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Assess whether API keys are scoped, rotated, and transmitted securely.
 - Determine whether bearer tokens are revocable after logout or credential change.
@@ -16,41 +16,18 @@ description: "Testing for Testing API Authentication Mechanisms (WSTG-APIT-05): 
 - Test whether authentication is enforced for every HTTP method on an endpoint.
 - Confirm that OAuth token endpoints enforce rate limiting.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-05 — https://wstg.owasp.org/latest/16-API_Testing/05-Authentication_Mechanisms/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 APIs rely on stateless authentication mechanisms (JSON Web Tokens, OAuth 2.0 flows, API keys, and bearer tokens) to verify callers before granting access. Each mechanism introduces API-specific weaknesses that differ from traditional session-based web application authentication. An API key transmitted in a URL query string leaks into server logs and proxy caches. A bearer token that is never revoked allows indefinite access after credential compromise. An API key issued for a staging environment that is also accepted in production extends the impact of any key leak.
 
-This article covers testing procedures for authentication weaknesses specific to API contexts. For general authentication mechanism testing, see [section 8](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/README/). For JWT structure, signature, claim validation, and header parameter injection (`kid`, `jku`, `x5u`) testing, see [JSON Web Tokens (WSTG-SESS-10)](https://wstg.owasp.org/latest/16-API_Testing/10-Session_Management/10-JSON_Web_Tokens/). For OAuth 2.0 grant types and token leakage, see [OAuth Weaknesses (WSTG-ATHZ-05)](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05-OAuth_Weaknesses/), and for authorization server tests including redirect URI validation, PKCE downgrade, and token lifetime, see [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/). For MFA bypass testing, see [Multi-Factor Authentication (WSTG-ATHN-10)](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/10-Multi-Factor_Authentication/).
+This article covers testing procedures for authentication weaknesses specific to API contexts. For general authentication mechanism testing, see [section 8](https://wstg.owasp.org/latest/08-Authentication/README/). For JWT structure, signature, claim validation, and header parameter injection (`kid`, `jku`, `x5u`) testing, see [JSON Web Tokens (WSTG-SESS-10)](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/). For OAuth 2.0 grant types and token leakage, see [OAuth Weaknesses (WSTG-ATHZ-05)](https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses/), and for authorization server tests including redirect URI validation, PKCE downgrade, and token lifetime, see [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/). For MFA bypass testing, see [Multi-Factor Authentication (WSTG-ATHN-10)](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/).
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Test OAuth 2.0 in API Context
 
@@ -105,7 +82,7 @@ The URL fragment is not included in the `Referer` header (RFC 9110 section 10.1.
 - Client-side code may store the token in `localStorage`, making it readable by any script on the same origin.
 - A redirect from the callback page whose `Location` header has no fragment inherits the fragment of the callback URL (RFC 9110 section 10.2.2), so redirect chains carry the token to the next site. Test any redirects that follow the callback.
 
-RFC 9700 (OAuth 2.0 Security Best Current Practice) states that clients SHOULD NOT use the implicit grant (response type `token`) or other response types issuing access tokens in the authorization response, unless access token injection is prevented and the token leakage vectors are mitigated. Clients should use the authorization code flow (`response_type=code`) with PKCE instead, which delivers the token over a back-channel request to the token endpoint. Report use of `response_type=token` as a finding, and recommend the authorization code flow. For PKCE downgrade tests, see [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/). For testing of other deprecated grant types, see [OAuth Weaknesses (WSTG-ATHZ-05)](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05-OAuth_Weaknesses/).
+RFC 9700 (OAuth 2.0 Security Best Current Practice) states that clients SHOULD NOT use the implicit grant (response type `token`) or other response types issuing access tokens in the authorization response, unless access token injection is prevented and the token leakage vectors are mitigated. Clients should use the authorization code flow (`response_type=code`) with PKCE instead, which delivers the token over a back-channel request to the token endpoint. Report use of `response_type=token` as a finding, and recommend the authorization code flow. For PKCE downgrade tests, see [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/). For testing of other deprecated grant types, see [OAuth Weaknesses (WSTG-ATHZ-05)](https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses/).
 
 ### Test API Key Security
 
@@ -168,7 +145,7 @@ Insecure behavior: a key with write or privileged scope is embedded in code deli
 
 ### Test Bearer Token Lifecycle
 
-Test access token and refresh token lifetimes as described in [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/#token-lifetime).
+Test access token and refresh token lifetimes as described in [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/#token-lifetime).
 
 Stateless JWT access tokens typically remain valid until they expire unless the API checks a revocation list. For those tokens, a long lifetime is the finding rather than the absence of revocation. Apply the following tests to session-backed (opaque) access tokens by replaying them against the API, and to refresh tokens by replaying them at the token endpoint (`grant_type=refresh_token`).
 
@@ -208,7 +185,7 @@ Insecure behavior: the old token continues to work after a password change.
 
 #### 3. Refresh Token Reuse
 
-Test refresh token reuse as described in [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/#test-refresh-token-lifetime-validation). When judging the result for API clients, apply RFC 9700 section 4.14.2: reuse is a finding when the client is public (SPA, native app) and the refresh token is neither rotated nor sender-constrained. Confidential clients, such as machine-to-machine integrations that authenticate to the token endpoint, may legitimately reuse refresh tokens.
+Test refresh token reuse as described in [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/#test-refresh-token-lifetime-validation). When judging the result for API clients, apply RFC 9700 section 4.14.2: reuse is a finding when the client is public (SPA, native app) and the refresh token is neither rotated nor sender-constrained. Confidential clients, such as machine-to-machine integrations that authenticate to the token endpoint, may legitimately reuse refresh tokens.
 
 ### Test Session Cookie Acceptance
 
@@ -223,17 +200,17 @@ curl -H "Cookie: session=abc123" \
   https://api.example.com/v1/profile
 ```
 
-If the API accepts the session cookie, verify that CSRF protections are present (`SameSite` attribute, CSRF token, `Origin` header check) as described in [Cross Site Request Forgery (WSTG-SESS-05)](https://wstg.owasp.org/latest/16-API_Testing/10-Session_Management/05-Cross_Site_Request_Forgery/). Cookie-based authentication is a finding only when these defenses are absent.
+If the API accepts the session cookie, verify that CSRF protections are present (`SameSite` attribute, CSRF token, `Origin` header check) as described in [Cross Site Request Forgery (WSTG-SESS-05)](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/). Cookie-based authentication is a finding only when these defenses are absent.
 
 ### Test Authentication Across HTTP Methods
 
-Authentication middleware is sometimes registered for only some HTTP methods on a route, so an endpoint that requires a token for `GET` may accept `POST`, `PUT`, `PATCH`, `DELETE`, or `HEAD` without one. Compare the response to an authenticated request with the response to the same request without credentials, repeated for each method. Use a harmless request against an object you own, since a successful bypass performs the action. The method-switching technique is described in [HTTP Methods (WSTG-CONF-05)](https://wstg.owasp.org/latest/16-API_Testing/06-Configuration_and_Deployment_Management/05-HTTP_Methods/#access-control-bypass).
+Authentication middleware is sometimes registered for only some HTTP methods on a route, so an endpoint that requires a token for `GET` may accept `POST`, `PUT`, `PATCH`, `DELETE`, or `HEAD` without one. Compare the response to an authenticated request with the response to the same request without credentials, repeated for each method. Use a harmless request against an object you own, since a successful bypass performs the action. The method-switching technique is described in [HTTP Methods (WSTG-CONF-05)](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-HTTP_Methods/#access-control-bypass).
 
 Insecure behavior: an unauthenticated request returns a 2xx response or a validation error instead of `401` or `403`. `OPTIONS` is often answered without authentication for CORS preflight, so a response to it is not a finding.
 
 ### Test Rate Limiting on Token Endpoints
 
-Lockout, CAPTCHA, and rate limiting on login endpoints, including evasion by rotating IP addresses, are covered in [Weak Lock Out Mechanism (WSTG-ATHN-02)](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/02-Weak_Lock_Out_Mechanism/). When the API trusts client IP headers such as `X-Forwarded-For` for rate limiting, also test whether spoofing the header evades the limit, as described for IP-based checks in [Multi-Factor Authentication (WSTG-ATHN-10)](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/10-Multi-Factor_Authentication/).
+Lockout, CAPTCHA, and rate limiting on login endpoints, including evasion by rotating IP addresses, are covered in [Weak Lock Out Mechanism (WSTG-ATHN-02)](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/). When the API trusts client IP headers such as `X-Forwarded-For` for rate limiting, also test whether spoofing the header evades the limit, as described for IP-based checks in [Multi-Factor Authentication (WSTG-ATHN-10)](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/).
 
 OAuth token endpoints that accept client credentials are a separate brute-force target. Test whether the token endpoint rate-limits failed client authentication, using a client registered for testing so that any lockout does not affect production integrations:
 
@@ -249,7 +226,7 @@ done
 
 Insecure behavior: all 50 requests return the same error response (such as `401` with `invalid_client`) with no `429 Too Many Requests`, increasing delay, or client lockout.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [ZAP](https://www.zaproxy.org/) - Intercepting proxy for capturing, replaying, and modifying API requests and tokens.
 - [Burp Suite](https://portswigger.net/burp) - Intercepting proxy with Repeater and Intruder for replaying tokens and testing rate limits.
@@ -261,51 +238,25 @@ Insecure behavior: all 50 requests return the same error response (such as `401`
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Accept API keys only in headers (for example `Authorization` or a dedicated header) and over TLS, not in URL parameters. Rotate any key that has ever been sent in a URL, and strip query-string secrets at the edge (gateway, WAF, or proxy). Scope keys to specific services and environments. Support key rotation with a short, defined overlap period, and revoke old keys when it ends.
 - Set appropriate token lifetimes. Invalidate refresh tokens and session-backed tokens on logout, password change, and privilege change. For public clients, rotate refresh tokens or sender-constrain them, and revoke the token family on reuse detection.
 - Enforce token scope at the resource server. Reject token requests that exceed the authorized scope.
 - Apply authentication to every route regardless of HTTP method, and deny by default.
 - If session cookies are accepted by the API, ensure CSRF defenses (`SameSite`, CSRF token, `Origin` check) are in place.
-- Rate limit authentication and token endpoints, and apply lockout controls as described in [Weak Lock Out Mechanism (WSTG-ATHN-02)](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/02-Weak_Lock_Out_Mechanism/).
-- For JWT header parameter hardening (`kid`, `jku`, `x5u` allowlisting, algorithm pinning), see [JSON Web Tokens (WSTG-SESS-10)](https://wstg.owasp.org/latest/16-API_Testing/10-Session_Management/10-JSON_Web_Tokens/).
+- Rate limit authentication and token endpoints, and apply lockout controls as described in [Weak Lock Out Mechanism (WSTG-ATHN-02)](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/).
+- For JWT header parameter hardening (`kid`, `jku`, `x5u` allowlisting, algorithm pinning), see [JSON Web Tokens (WSTG-SESS-10)](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/).
 - Do not use the implicit grant (RFC 9700 section 2.1.2). Use the authorization code flow with PKCE, and reject `response_type=token` for clients that do not need it.
-- For PKCE enforcement and authorization server hardening, see [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/).
+- For PKCE enforcement and authorization server hardening, see [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Testing API Authentication Mechanisms in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-05; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/05-Authentication_Mechanisms/
 - [OWASP API Security Top 10: API2:2023 Broken Authentication](https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/)
@@ -331,11 +282,11 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 **Related test cases:**
 
-- [JSON Web Tokens (WSTG-SESS-10)](https://wstg.owasp.org/latest/16-API_Testing/10-Session_Management/10-JSON_Web_Tokens/)
-- [OAuth Weaknesses (WSTG-ATHZ-05)](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05-OAuth_Weaknesses/)
-- [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/16-API_Testing/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/)
-- [Multi-Factor Authentication (MFA) (WSTG-ATHN-10)](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/10-Multi-Factor_Authentication/)
-- [Weak Lock Out Mechanism (WSTG-ATHN-02)](https://wstg.owasp.org/latest/16-API_Testing/08-Authentication/02-Weak_Lock_Out_Mechanism/)
-- [Cross Site Request Forgery (WSTG-SESS-05)](https://wstg.owasp.org/latest/16-API_Testing/10-Session_Management/05-Cross_Site_Request_Forgery/)
-- [HTTP Methods (WSTG-CONF-05)](https://wstg.owasp.org/latest/16-API_Testing/06-Configuration_and_Deployment_Management/05-HTTP_Methods/)
+- [JSON Web Tokens (WSTG-SESS-10)](https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens/)
+- [OAuth Weaknesses (WSTG-ATHZ-05)](https://wstg.owasp.org/latest/09-Authorization/05-OAuth_Weaknesses/)
+- [OAuth Authorization Server Weaknesses](https://wstg.owasp.org/latest/09-Authorization/05.1-OAuth_Authorization_Server_Weaknesses/)
+- [Multi-Factor Authentication (MFA) (WSTG-ATHN-10)](https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/)
+- [Weak Lock Out Mechanism (WSTG-ATHN-02)](https://wstg.owasp.org/latest/08-Authentication/02-Weak_Lock_Out_Mechanism/)
+- [Cross Site Request Forgery (WSTG-SESS-05)](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/)
+- [HTTP Methods (WSTG-CONF-05)](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/05-HTTP_Methods/)
 - [API Reconnaissance (WSTG-APIT-01)](https://wstg.owasp.org/latest/16-API_Testing/01-Reconnaissance/)

@@ -1,53 +1,30 @@
 ---
 name: graphql
-description: "Testing for GraphQL (WSTG-APIT-08): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test GraphQL: introspection and GraphiQL exposure, schema leakage through field suggestions, engine fingerprinting, query batching and aliasing for brute force, depth and complexity limits, and authorization per field and resolver. Use whenever a /graphql endpoint is present."
 ---
 
 # GraphQL
 
-> Part of **[16 API Testing](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[16 API Testing](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Assess that a secure and production-ready configuration is deployed.
 - Validate all input fields against generic attacks.
 - Ensure that proper access controls are applied.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-APIT-08 — https://wstg.owasp.org/latest/16-API_Testing/08-GraphQL/
 - **WSTG 4.2:** WSTG-APIT-01 (4.2 *Testing GraphQL*)
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 GraphQL has become very popular in modern APIs. It provides simplicity and nested objects, which facilitate faster development. While every technology has advantages, it can also expose the application to new attack surfaces. The purpose of this scenario is to provide some common misconfigurations and attack vectors on applications that utilize GraphQL. Some vectors are unique to GraphQL (e.g. [Introspection Query](#introspection-queries)) and some are generic to APIs (e.g. [SQL injection](#sql-injection)).
 
 Examples in this section will be based on a vulnerable GraphQL application [poc-graphql](https://github.com/righettod/poc-graphql), which is run in a docker container that maps `localhost:8080/GraphQL` as the vulnerable GraphQL node. The project is archived but still runs. For hands-on practice, [Damn Vulnerable GraphQL Application (DVGA)](https://github.com/dolevf/Damn-Vulnerable-GraphQL-Application) is maintained and covers most of the tests below.
 
-## 4. Attack Surface
-
-- REST/GraphQL/gRPC endpoints, their objects, functions, and the documentation/schema that describes them.
-- Object- and function-level authorization, mass assignment, rate limits, and webhooks.
-- Versioned/undocumented endpoints and verbose data in responses.
-
-## 5. Prerequisites
-
-- API docs or schema (OpenAPI/GraphQL introspection), tokens for two privilege levels, and a proxy.
-- `curl`, `httpx`, and API-aware tooling (Postman, GraphQL clients).
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Testing GraphQL nodes is not very different than testing other API technologies. Consider the following steps:
 
@@ -360,277 +337,9 @@ And the response:
 
 All of the Dogs in the list belong to Benoit, and not to the auth token owner. It's possible to perform this type of action when proper authorization enforcement is not implemented.
 
-### Injection
-
-GraphQL is the implementation of the API layer of an application, and as such, it usually forwards the requests to a back-end API or the database directly. This allows you to utilize any underlying vulnerability such as SQL injection, command injection, or cross-site scripting. Using GraphQL just changes the entry point of the malicious payload.
-
-You can refer to other scenarios within the OWASP testing guide to get some ideas.
-
-GraphQL also has scalars, which are usually used for custom data types that do not have native data types, such as DateTime. These types of data do not have out-of-the-box validation, making them good candidates for testing.
-
-#### SQL Injection
-
-The example application is vulnerable by design in the query `dogs(namePrefix: String, limit: Int = 500): [Dog!]` since the parameter `namePrefix` is concatenated in the SQL query. Concatenating user input is a common malpractice of applications that can expose them to SQL injection.
-
-The following query extracts information from the `CONFIG` table within the database:
-
-```graphql
-query sqli {
-  dogs(namePrefix: "ab%' UNION ALL SELECT 50 AS ID, C.CFGVALUE AS NAME, NULL AS VETERINARY_ID FROM CONFIG C LIMIT ? -- ", limit: 1000) {
-    id
-    name
-  }
-}
-```
-
-The response to this query is:
-
-```json
-{
-  "data": {
-    "dogs": [
-      {
-        "id": 1,
-        "name": "Abi"
-      },
-      {
-        "id": 2,
-        "name": "Abime"
-      },
-      {
-        "id": 3,
-        "name": "..."
-      },
-      {
-        "id": 50,
-        "name": "$Nf!S?(.}DtV2~:Txw6:?;D!M+Z34^"
-      }
-    ]
-  }
-}
-```
-
-The query contains the secret that signs JWTs in the example application, which is very sensitive information.
-
-In order to know what to look for in any particular application, it will be helpful to collect information about how the application is built and how the database tables are organized. You can also use tools like `sqlmap` to look for injection paths and even automate the extraction of data from the database.
-
-#### Cross-Site Scripting (XSS)
-
-Cross-site scripting occurs when an attacker injects executable code that is subsequently run by the browser. Learn about tests for XSS in the [Cross Site Scripting](https://wstg.owasp.org/latest/16-API_Testing/15-Client-side/01-Cross_Site_Scripting/) section of the Client-side chapter. You may test for reflected XSS using a payload from [Reflected Cross Site Scripting](https://wstg.owasp.org/latest/16-API_Testing/15-Client-side/01.1-Reflected_Cross_Site_Scripting/).
-
-In this example, errors might reflect the input and could cause XSS to occur.
-
-Payload:
-
-```graphql
-query xss  {
-  myInfo(veterinaryId:"<script>alert('1')</script>" ,accessToken:"<script>alert('1')</script>") {
-    id
-    name
-  }
-}
-```
-
-Response:
-
-```json
-{
-  "data": null,
-  "errors": [
-    {
-      "message": "Validation error of type WrongType: argument 'veterinaryId' with value 'StringValue{value='<script>alert('1')</script>'}' is not a valid 'Int' @ 'myInfo'",
-      "locations": [
-        {
-          "line": 2,
-          "column": 10,
-          "sourceName": null
-        }
-      ],
-      "description": "argument 'veterinaryId' with value 'StringValue{value='<script>alert('1')</script>'}' is not a valid 'Int'",
-      "validationErrorType": "WrongType",
-      "queryPath": [
-        "myInfo"
-      ],
-      "errorType": "ValidationError",
-      "extensions": null,
-      "path": null
-    }
-  ]
-}
-```
-
-### Denial of Service (DoS) Queries
-
-GraphQL exposes a very simple interface to allow developers to use nested queries and nested objects. This ability can also be used in a malicious way, by calling a deep nested query similar to a recursive function and causing a denial of service by using up CPU, memory, or other compute resources.
-
-Looking back at *Figure 16.8-1*, you can see that it is possible to create a loop where a Dog object contains a Veterinary object. There could be an endless amount of nested objects.
-
-This allows for a deep query which has the potential to overload the application:
-
-```graphql
-query dos {
-  allDogs(onlyFree: false, limit: 1000000) {
-    id
-    name
-    veterinary {
-      id
-      name
-      dogs {
-        id
-        name
-        veterinary {
-          id
-          name
-          dogs {
-            id
-            name
-            veterinary {
-              id
-              name
-              dogs {
-                id
-                name
-                veterinary {
-                  id
-                  name
-                  dogs {
-                    id
-                    name
-                    veterinary {
-                      id
-                      name
-                      dogs {
-                        id
-                        name
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-```
-
-[GraphQL Cop](https://github.com/dolevf/graphql-cop) checks for several resource-abuse issues at once, including alias overloading, field duplication, directive overloading, array-based batching, and circular queries through introspection. The ZAP GraphQL add-on and InQL flag circular type references, such as the Dog and Veterinary loop above, when they import the schema.
-
-There are multiple security measures that can be implemented to prevent these types of queries, listed in the [Remediation](#remediation) section. Abusive queries can cause issues like DoS for GraphQL deployments and should be included in testing.
-
-### Batching Attacks
-
-GraphQL supports batching of multiple queries into a single request. This allows users to request multiple objects or multiple instances of objects efficiently. However, an attacker can utilize this functionality in order to perform a batching attack. Sending more than a single query in one request looks like the following:
-
-```graphql
-[
-  {
-    query: < query 0 >,
-    variables: < variables for query 0 >,
-  },
-  {
-    query: < query 1 >,
-    variables: < variables for query 1 >,
-  },
-  {
-    query: < query n >
-    variables: < variables for query n >,
-  }
-]
-```
-
-In the example application, a single request can be sent in order to extract all of the veterinary names using the guessable ID (it's an increasing integer). An attacker can then utilize the names in order to get access tokens. Instead of doing so in many requests, which might be blocked by a network security measure like a web application firewall or a rate limiter like Nginx, these requests may be batched. This means there would only be a couple of requests, which may allow for efficient brute forcing without being detected. Here is an example query:
-
-```graphql
-query {
-  Veterinary(id: "1") {
-    name
-  }
-  second:Veterinary(id: "2") {
-    name
-  }
-  third:Veterinary(id: "3") {
-    name
-  }
-}
-```
-
-This will provide the attacker with the names of the veterinaries and, as shown before, the names can be used to batch multiple queries requesting the auth tokens of those veterinaries. For example:
-
-```graphql
-query {
-  auth(veterinaryName: "Julien")
-  second: auth(veterinaryName:"Benoit")
-}
-```
-
-Batching attacks can be used to bypass many security measures enforced on sites. It can also be used to enumerate objects and attempt to brute force multi-factor authentication or other sensitive information.
-
-[CrackQL](https://github.com/nicholasaleks/CrackQL) automates this kind of attack: it takes a query and a CSV file of inputs and packs them into aliased batches, for example to spray passwords against a login mutation. InQL's batch attack feature does the same from inside Burp.
-
-### Query Denylist Bypass via Aliases
-
-GraphQL allows you to give any field in a query an alias - an alternative name used to label the result. This is a standard language feature, but it can be abused to evade poorly implemented security controls that look for specific field names.
-
-Some deployments implement a query denylist using naive string or regular-expression matching on the raw GraphQL document (for example, rejecting any query that contains the field name `adminUsers` only when it appears as `adminUsers {` or `adminUsers(`, without fully parsing the syntax or building an AST). A robust implementation that searches for `adminUsers` as a substring anywhere in the request, or that correctly parses the query structure, will still detect aliased calls, because the underlying field name `adminUsers` remains present in the operation and is not renamed or removed by the alias. However, simplistic checks that do not handle the `aliasName: fieldName` syntax can be bypassed by issuing the same field under an alias, while the `adminUsers` resolver continues to execute on the server. In GraphQL terminology, `adminUsers` in the examples below is a field name; an operation name would appear after the `query` keyword (for example, `query GetAdmins { ... }`).
-
-First, send the query directly to confirm it is blocked:
-
-```graphql
-query {
-  adminUsers {
-    id
-    name
-    email
-  }
-}
-```
-
-Response (blocked by denylist):
-
-```json
-{
-  "errors": [
-    {
-      "message": "400 Bad Request: query not allowed"
-    }
-  ]
-}
-```
-
-Then, resend the same query using an alias:
-
-```graphql
-query {
-  s: adminUsers {
-    id
-    name
-    email
-  }
-}
-```
-
-Response (denylist bypassed, data returned):
-
-```json
-{
-  "data": {
-    "s": [
-      { "id": 1, "name": "Admin", "email": "admin@example.com" }
-    ]
-  }
-}
-```
-
-The server resolves `s` as `adminUsers` because aliases are a GraphQL-layer construct - the underlying resolver runs normally. A denylist that matches only on the literal field name in the request body will not catch aliased calls.
-
-For every query that appears to be blocked or restricted, try prefixing it with an arbitrary alias (e.g., `x:`, `s:`, `bypass:`) and observe whether the response changes from an error to a successful data payload.
-
 ### Cross-Site Request Forgery
 
-GraphQL endpoints usually expect a JSON body sent with `Content-Type: application/json`, which a cross-site HTML form cannot send. Some servers also accept queries in a `GET` query string, accept form-encoded `POST` bodies, or parse the body as JSON whatever its content type. A browser sends all of these cross-site without a CORS preflight. If the API authenticates with cookies, this opens it to [Cross Site Request Forgery](https://wstg.owasp.org/latest/16-API_Testing/10-Session_Management/05-Cross_Site_Request_Forgery/).
+GraphQL endpoints usually expect a JSON body sent with `Content-Type: application/json`, which a cross-site HTML form cannot send. Some servers also accept queries in a `GET` query string, accept form-encoded `POST` bodies, or parse the body as JSON whatever its content type. A browser sends all of these cross-site without a CORS preflight. If the API authenticates with cookies, this opens it to [Cross Site Request Forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/).
 
 Test for this by sending a state-changing mutation in the following ways, using a valid session cookie:
 
@@ -653,7 +362,14 @@ For example, a request containing the parameter `id=1/delete` might be interpret
 
 A tester should try and gain access to underlying API methods as it may be possible to escalate privileges.
 
-## 8. Automated Testing
+The following techniques are covered in detail in [GraphQL — Attack Techniques](references/graphql-attack-techniques.md):
+
+- Injection
+- Denial of Service (DoS) Queries
+- Batching Attacks
+- Query Denylist Bypass via Aliases
+
+## Automated Testing
 
 - [GraphQL Voyager](https://apis.guru/graphql-voyager/)
 - [GraphiQL](https://github.com/graphql/graphiql)
@@ -669,31 +385,7 @@ A tester should try and gain access to underlying API methods as it may be possi
 
 Supporting tools for this area: Burp, `ffuf` (ID/endpoint enumeration), GraphQL tools (introspection, `graphw00f`), `nuclei`.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Check whether the API returns more objects/fields than the role should see (BOLA/excessive data).
-- Compare authorized vs unauthorized calls object by object and function by function.
-
-## 11. Vulnerability Verification
-
-- Replay a call with another user's/role's token and show the object or action it should not reach.
-- For mass assignment, show a privileged field accepted from the client.
-
-## 12. False Positives
-
-- Data the token is entitled to is not excessive exposure.
-- A 200 with filtered/empty data is not broken authorization.
-
-## 13. Common Mistakes
-
-- Enumerating object IDs destructively or at high volume against production.
-- Ignoring GraphQL introspection/aliasing and testing only REST.
-
-## 14. Remediation
+## Remediation
 
 - Restrict access to introspection queries.
 - Disable field suggestions in production: most GraphQL servers allow this to be turned off (e.g., in Apollo Server, set [hideSchemaDetailsFromClientErrors](https://www.apollographql.com/docs/apollo-server/api/apollo-server#hideschemadetailsfromclienterrors)). This prevents schema enumeration through "Did you mean?" error responses.
@@ -717,15 +409,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 For more on remediating GraphQL weaknesses, refer to the [GraphQL Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** GraphQL in `<endpoint / parameter>`
 - **Severity:** BOLA/BFLA and mass assignment are frequently High-Critical (OWASP API Top 10).
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-APIT-08; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/16-API_Testing/08-GraphQL/
 - [poc-graphql](https://github.com/righettod/poc-graphql)
@@ -734,7 +424,7 @@ For more on remediating GraphQL weaknesses, refer to the [GraphQL Cheat Sheet](h
 - [GraphQL Official Site](https://graphql.org/learn/)
 - [Howtographql - Security](https://www.howtographql.com/advanced/4-security/)
 - [GraphQL Constraint Directive](https://github.com/confuser/graphql-constraint-directive)
-- [Client-side Testing](https://wstg.owasp.org/latest/16-API_Testing/15-Client-side/README/) (XSS and other vulnerabilities)
+- [Client-side Testing](https://wstg.owasp.org/latest/15-Client-side/README/) (XSS and other vulnerabilities)
 - [5 Common GraphQL Security Vulnerabilities](https://web.archive.org/web/20210126172623/https://carvesystems.com/news/the-5-most-common-graphql-security-vulnerabilities/)
 - [GraphQL common vulnerabilities and how to exploit them](https://medium.com/@the.bilal.rizwan/graphql-common-vulnerabilities-how-to-exploit-them-464f9fdce696)
 - [GraphQL CS](https://cheatsheetseries.owasp.org/cheatsheets/GraphQL_Cheat_Sheet.html)

@@ -17,13 +17,13 @@ This can lead to something as simple as outputting the contents of the file, but
 - Denial of Service (DoS)
 - Sensitive Information Disclosure
 
-Local File Inclusion (LFI) is the process of including files that are already present on the server through exploitation of vulnerable inclusion procedures implemented in the application. For example, this vulnerability occurs when a page receives input that is a path to a local file. This input is not properly sanitized, allowing directory traversal characters to be injected (such as `../` -- see [Directory Traversal and File Include](https://wstg.owasp.org/latest/11-Injection/09-Authorization/01-Directory_Traversal_File_Include/)).
+Local File Inclusion (LFI) is the process of including files that are already present on the server through exploitation of vulnerable inclusion procedures implemented in the application. For example, this vulnerability occurs when a page receives input that is a path to a local file. This input is not properly sanitized, allowing directory traversal characters to be injected (such as `../` -- see [Directory Traversal and File Include](https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/)).
 
 Remote File Inclusion (RFI) is the process of including files from remote sources through exploitation of vulnerable inclusion procedures implemented in the application. For example, this vulnerability occurs when a page receives input that is the URL to a remote file. This input is not properly sanitized, allowing external URLs to be injected.
 
 In both cases, although most examples point to vulnerable PHP scripts, keep in mind that it is also common in other technologies such as JSP and ASP.
 
-This test and [Directory Traversal and File Include](https://wstg.owasp.org/latest/11-Injection/09-Authorization/01-Directory_Traversal_File_Include/) overlap, but have different scopes:
+This test and [Directory Traversal and File Include](https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/) overlap, but have different scopes:
 
 - Path traversal and unauthorized access to files are covered in Directory Traversal and File Include.
 - Exploiting a dynamic file inclusion mechanism, which can lead to code execution, is covered here.
@@ -137,7 +137,7 @@ If the application fetches the URL but does not include or run the response, the
 
 ### Related Test Cases
 
-- [Directory Traversal and File Include](https://wstg.owasp.org/latest/11-Injection/09-Authorization/01-Directory_Traversal_File_Include/)
+- [Directory Traversal and File Include](https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/)
 - [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
 
 ### Remediation

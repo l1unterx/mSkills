@@ -1,26 +1,23 @@
 ---
 name: process-timing
-description: "Testing for Process Timing (WSTG-BUSL-04; WSTG 4.2 WSTG-BUSL-04): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test what timing reveals and what races allow: measurable differences between code paths, and concurrent requests that bypass a check between validation and use. Use when an outcome depends on order or on a check-then-act sequence."
 ---
 
 # Process Timing
 
-> Part of **[14 Business Logic](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[14 Business Logic](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Review the project documentation for system functionality that may be impacted by time.
 - Develop and execute misuse cases.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-BUSL-04 — https://wstg.owasp.org/latest/14-Business_Logic/04-Process_Timing/
 - **WSTG 4.2:** WSTG-BUSL-04 — Test for Process Timing
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 It is possible that attackers can gather information on an application by monitoring the time it takes to complete a task or give a response. Additionally, attackers may be able to manipulate and break designed business process flows by simply keeping active sessions open and not submitting their transactions in the "expected" time frame.
 
@@ -49,27 +46,7 @@ Most arenas or travel agencies have ticketing applications that allow users to p
 
 Suppose a precious metals e-commerce site allows users to make purchases with a price quote based on market price at the time they log on. What if an attacker logs on and places an order but does not complete the transaction until later in the day only if the price of the metals goes up? Will the attacker get the initial lower price?
 
-## 4. Attack Surface
-
-- Multi-step workflows (checkout, transfer, approval), limits, quotas and counters.
-- Price/quantity/parameter tampering, request forging, and out-of-order or repeated steps.
-- File uploads and any trust placed in client-side validation.
-
-## 5. Prerequisites
-
-- A working test account and a clear understanding of the intended workflow and rules.
-- A proxy to replay, reorder and tamper with requests; a non-production environment for state changes.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Identify which processes are dependent on time, whether it was a window for a task to be completed, or if it was execution time between two processes that could allow the bypass of certain controls.
 
@@ -77,51 +54,23 @@ Following that, it is best to automate the requests that will abuse the above di
 
 Draw a diagram of how the process flows, the injection points, and prepare the requests beforehand to launch them at the vulnerable processes. Once done, close analysis should be done to identify differences in the process execution, and if the process is misbehaving against the agreed upon business logic.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Mostly manual; Burp (Repeater, Turbo Intruder for race/timing) supports the testing. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Compare the outcome of the abused flow against the intended business rule, not a technical error.
-- Look for the application accepting states it should reject (negative totals, skipped steps).
-
-## 11. Vulnerability Verification
-
-- Reproduce the abuse end to end and show the unintended business outcome (e.g. discount applied twice).
-
-## 12. False Positives
-
-- Behavior that is unusual but within policy, or blocked server-side on final submission, is not a flaw.
-
-## 13. Common Mistakes
-
-- Placing real orders / moving real money; always use test data and confirm it is non-production.
-- Describing the trick without tying it to concrete business impact.
-
-## 14. Remediation
+## Remediation
 
 Develop applications with processing time in mind. If attackers could possibly gain some type of advantage from knowing the different processing times and results add extra steps or processing so that no matter the results they are provided in the same time frame.
 
 Additionally, the application/system must have mechanism in place to not allow attackers to extend transactions over an "acceptable" amount of time. This may be done by canceling or resetting transactions after a specified amount of time has passed like some ticket vendors are now using.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Process Timing in `<endpoint / parameter>`
 - **Severity:** Depends on business impact; fraud/financial logic flaws are often High-Critical.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-BUSL-04 / WSTG 4.2 WSTG-BUSL-04; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/14-Business_Logic/04-Process_Timing/
 
 **Related test cases:**
 
-- [Cookies Attributes](https://wstg.owasp.org/latest/14-Business_Logic/10-Session_Management/02-Cookies_Attributes/)
-- [Session Timeout](https://wstg.owasp.org/latest/14-Business_Logic/10-Session_Management/07-Session_Timeout/)
+- [Cookies Attributes](https://wstg.owasp.org/latest/10-Session_Management/02-Cookies_Attributes/)
+- [Session Timeout](https://wstg.owasp.org/latest/10-Session_Management/07-Session_Timeout/)

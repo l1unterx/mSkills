@@ -1,27 +1,24 @@
 ---
 name: unicode-normalization-and-case-mapping
-description: "Testing for Unicode Normalization and Case Mapping (WSTG-INJT-17): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test normalization and case-mapping flaws: NFKC/NFKD transformations that change a value after validation, case-mapping collisions such as the Turkish dotless i and the Kelvin sign, validation-then-transformation ordering, and length checks measured before expansion. Use where identifiers are compared or normalized."
 ---
 
 # Unicode Normalization and Case Mapping
 
-> Part of **[11 Injection](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[11 Injection](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify where the application normalizes or changes the case of input.
 - Determine whether validation, filtering or length checks run before that transformation.
 - Assess whether the transformation can be used to bypass filters for injection, path traversal or length limits.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-INJT-17 — https://wstg.owasp.org/latest/11-Injection/17-Unicode_Normalization_and_Case_Mapping/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Many Unicode characters have an equivalent that is written differently. Applications often turn input into one standard representation before they use it, either through Unicode normalization or through case mapping:
 
@@ -32,30 +29,9 @@ These transformations are a problem when they run after a security check. A filt
 
 The same problem appears when two components transform input differently, for example a web application firewall that does not normalize in front of an application that does, or a front end and a back end that use different normalization forms.
 
-When different identifiers, such as usernames or email addresses, become the same value after normalization or case mapping, the risk is account collision and takeover. That is covered in [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/11-Injection/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/).
+When different identifiers, such as usernames or email addresses, become the same value after normalization or case mapping, the risk is account collision and takeover. That is covered in [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/).
 
-## 4. Attack Surface
-
-- Every input that reaches an interpreter: query/body/JSON/XML params, headers, cookies, path segments.
-- Search, filter, sort, export, template and file-handling features.
-- Second-order sinks where stored input is later used in a query/command/template.
-
-## 5. Prerequisites
-
-- A proxy (Burp/ZAP) and `curl`; an out-of-band host (Collaborator/interactsh) for blind cases.
-- A disposable/lab target or non-production data before any write or time-based payload.
-- Scope confirmation before OS/file-level or heavy (DoS-risk) payloads.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Send non-ASCII characters as UTF-8 and percent-encode them in URLs and form bodies. For example, `＜` is sent as `%EF%BC%9C`. Browsers and intercepting proxies do this automatically when the character is typed or pasted.
 
@@ -123,37 +99,11 @@ Check the inputs that are compared with keywords or allow lists without regard t
 
 Find inputs with a maximum length, and submit values within the limit that become longer after normalization or case mapping, such as `ﷺ` (18 characters after NFKC), `ﬃ` (3 characters) or `ß` (2 characters when uppercased). For example, if `ﷺﷺ` is accepted where the limit is five characters, and it is later stored or processed as 36 characters, the length check runs too early. Look for truncated values that cut an escape sequence or a closing quote in half, for database errors, and for limits on payload size that no longer apply.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [REcollapse](https://github.com/0xacb/recollapse)
 
-Supporting tools for this area: `sqlmap` (SQL), `nuclei` templates, Burp Scanner/Intruder, `ffuf` for parameter and payload fuzzing — after manual confirmation.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Establish a baseline, then change one parameter at a time; compare status, length, content and timing.
-- Error text, reflected markers, boolean differences, delays, or OOB callbacks each confirm a different class.
-
-## 11. Vulnerability Verification
-
-- Prove control with a safe, read-only payload (version string, `1+1`, a boolean pair) before anything heavier.
-- For blind, repeat timing/OOB tests to rule out jitter; use a unique OOB subdomain per test.
-
-## 12. False Positives
-
-- A 500 from malformed input is not injection unless you can show interpreter-level control.
-- WAF block pages, generic errors and reflected-but-encoded input are common false signals.
-
-## 13. Common Mistakes
-
-- Running destructive or stacked write payloads against production.
-- Letting a scanner `--dump` real data instead of stopping at a minimal proof.
-
-## 14. Remediation
+## Remediation
 
 - Normalize and change case first, then validate. Validate the exact value that the rest of the application uses, and do not transform it again after validation.
 - Use one normalization form and one case policy in every component that handles the value, including web application firewalls, front ends, back ends and databases.
@@ -161,15 +111,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - Check length after normalization and case mapping, and limit the size of input in bytes as well as in characters.
 - Rely on context-aware output encoding and parameterized queries rather than on blocking characters. A filter can be bypassed with an equivalent character, while encoding at the point of use is not affected by how the value was written.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Unicode Normalization and Case Mapping in `<endpoint / parameter>`
 - **Severity:** Injection is typically High-Critical (OWASP Top 10 A03); scope by data and command reach.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-INJT-17; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/11-Injection/17-Unicode_Normalization_and_Case_Mapping/
 - [Unicode Standard Annex #15: Unicode Normalization Forms](https://www.unicode.org/reports/tr15/)
@@ -180,8 +128,8 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 **Related test cases:**
 
-- [Reflected Cross Site Scripting](https://wstg.owasp.org/latest/11-Injection/15-Client-side/01.1-Reflected_Cross_Site_Scripting/)
-- [Stored Cross Site Scripting](https://wstg.owasp.org/latest/11-Injection/15-Client-side/01.2-Stored_Cross_Site_Scripting/)
+- [Reflected Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.1-Reflected_Cross_Site_Scripting/)
+- [Stored Cross Site Scripting](https://wstg.owasp.org/latest/15-Client-side/01.2-Stored_Cross_Site_Scripting/)
 - [SQL Injection](https://wstg.owasp.org/latest/11-Injection/01-SQL_Injection/)
-- [Directory Traversal and File Include](https://wstg.owasp.org/latest/11-Injection/09-Authorization/01-Directory_Traversal_File_Include/)
-- [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/11-Injection/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/)
+- [Directory Traversal and File Include](https://wstg.owasp.org/latest/09-Authorization/01-Directory_Traversal_File_Include/)
+- [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/)

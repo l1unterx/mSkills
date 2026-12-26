@@ -1,54 +1,30 @@
 ---
 name: multi-factor-authentication
-description: "Testing for Multi-Factor Authentication (MFA) (WSTG-ATHN-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test MFA end to end: bypass by skipping or replaying the first factor, recovery codes, the MFA reset and enrolment process, TOTP/HOTP handling, SMS and email OTP delivery, rate limiting on code entry, and remembered-device logic. Use whenever a second factor is present."
 ---
 
 # Multi-Factor Authentication (MFA)
 
-> Part of **[08 Authentication](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[08 Authentication](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify the type of MFA used by the application.
 - Determine whether the MFA implementation is robust and secure.
 - Attempt to bypass the MFA.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ATHN-10 — https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 Many applications implement Multi-Factor Authentication (MFA) as an additional layer of security to protect the login process. This is also known as two-factor authentication (2FA) or two-step verification (2SV) - although these are not strictly the same thing. MFA means asking the user to provide at least two different [authentication factors](#types-of-mfa) when logging in.
 
 MFA adds additional complexity to both the authentication functionality, and also to other security-related areas (such as credential management and password recovery), meaning that it is critical for it to be implemented in a correct and robust manner.
 
-## 4. Attack Surface
-
-- Login, logout, remember-me, password change/reset, MFA, and alternative channels (mobile/API).
-- Federation and SSO (SAML, OIDC), WebAuthn/passkeys, and any 'backup' auth path.
-- Lockout, throttling and credential-handling logic.
-
-## 5. Prerequisites
-
-- Valid credentials for one or more roles and permission to attempt (limited) brute force.
-- A proxy (Burp/ZAP), `curl`, and tooling for the specific protocol (e.g. SAML/JWT decoders).
-- Agreement on account-lockout risk before any guessing.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Types of MFA
 
@@ -92,15 +68,15 @@ In some cases, there may also be intentional MFA bypasses implemented, such as n
 
 Where an application supports both local and federated logins, it may be possible to bypass the MFA if there is no strong separation between these two types of accounts. For example, if a user registers a local account and configures MFA for it, but does not have MFA configured on their account on the federated login provider, it may be possible for an attacker to re-register (or link) a federated account on the target application with the same email address by compromising the user's account on the federated login provider.
 
-Finally, if the MFA is implemented on a different system to the main application (such as on a reverse proxy, in order to protect a legacy application that does not natively support MFA), then it may be possible to bypass it by connecting directly to the back-end application server, as discussed in the guide on how to [map the application architecture](https://wstg.owasp.org/latest/08-Authentication/05-Information_Gathering/09-Map_Application_Architecture/#content-delivery-network-cdn).
+Finally, if the MFA is implemented on a different system to the main application (such as on a reverse proxy, in order to protect a legacy application that does not natively support MFA), then it may be possible to bypass it by connecting directly to the back-end application server, as discussed in the guide on how to [map the application architecture](https://wstg.owasp.org/latest/05-Information_Gathering/09-Map_Application_Architecture/#content-delivery-network-cdn).
 
 ### Check MFA Management
 
 The functionality used to manage MFA from inside the user's account should be tested for vulnerabilities, including:
 
 - Is the user required to re-authenticate to remove or change MFA settings?
-- Is the MFA management functionality vulnerable to [cross-site request forgery](https://wstg.owasp.org/latest/08-Authentication/10-Session_Management/05-Cross_Site_Request_Forgery/)?
-- Can other users' MFA setting be modified through [IDOR vulnerabilities](https://wstg.owasp.org/latest/08-Authentication/09-Authorization/04-Insecure_Direct_Object_References/)?
+- Is the MFA management functionality vulnerable to [cross-site request forgery](https://wstg.owasp.org/latest/10-Session_Management/05-Cross_Site_Request_Forgery/)?
+- Can other users' MFA setting be modified through [IDOR vulnerabilities](https://wstg.owasp.org/latest/09-Authorization/04-Insecure_Direct_Object_References/)?
 
 ### Check MFA Recovery Options
 
@@ -143,7 +119,7 @@ The OTP is typically entered after the user has provided their username and pass
 - Is the account locked out after multiple failed MFA attempts?
 - Is the user's IP address blocked after multiple failed MFA attempts across different accounts?
 - Are failed MFA attempts logged?
-- Is the form vulnerable to injection attacks, including [SQL wildcard injection](https://wstg.owasp.org/latest/08-Authentication/11-Injection/01-SQL_Injection/#sql-wildcard-injection)?
+- Is the form vulnerable to injection attacks, including [SQL wildcard injection](https://wstg.owasp.org/latest/11-Injection/01-SQL_Injection/#sql-wildcard-injection)?
 
 Depending on the type of OTPs used, there are also some other specific checks that should be performed:
 
@@ -231,35 +207,7 @@ If there are no restrictions, then it may be possible to authenticate using a ce
 
 If a valid certificate can be obtained, then it should also be verified that the certificate can only be used for the user that it is issued for (i.e, that you can't use a certificate issued to Alice to authenticate on Bob's account). Additionally, certificates should be checked to ensure that they have neither expired nor been revoked.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Burp (Repeater/Intruder, with care), `hydra`/`ffuf` for throttled guessing where authorized, JWT/SAML tooling. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Compare success vs failure responses, status codes, redirects, timing and tokens issued.
-- Inspect tokens/assertions (JWT, SAML) for signature, algorithm and claim validation.
-
-## 11. Vulnerability Verification
-
-- Prove authentication with credentials or tokens you should not be able to use.
-- Keep proof minimal: one bypassed login, not a full credential dump.
-
-## 12. False Positives
-
-- A login that 'works' with test creds you were given is not a bypass.
-- Timing differences within network jitter are not a reliable oracle — repeat and average.
-
-## 13. Common Mistakes
-
-- Locking out or disabling real user accounts through aggressive guessing.
-- Testing against production SSO/IdP without explicit scope for the identity provider.
-
-## 14. Remediation
+## Remediation
 
 Ensure that:
 
@@ -270,15 +218,13 @@ Ensure that:
 
 See the [OWASP Multi-Factor Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html) for further recommendations.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Multi-Factor Authentication (MFA) in `<endpoint / parameter>`
 - **Severity:** Authentication bypass and broken MFA are typically High-Critical; weak policies Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ATHN-10; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication/
 - [OWASP Multi-Factor Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html)

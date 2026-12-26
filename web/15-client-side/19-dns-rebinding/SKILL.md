@@ -1,27 +1,24 @@
 ---
 name: dns-rebinding
-description: "Testing for DNS Rebinding (WSTG-CLNT-19): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Test DNS rebinding against services that trust the network rather than the request: identify exposed local or internal listeners, check Host header validation, and demonstrate rebinding to a loopback or internal address. Use for local agents, dev servers and internal APIs."
 ---
 
 # DNS Rebinding
 
-> Part of **[15 Client-side](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[15 Client-side](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify services in scope that are reachable only from the local machine or an internal network and are used from a browser.
 - Determine whether those services accept requests with an unexpected `Host` header and without authentication.
 - Determine whether server-side URL fetching can be redirected to internal addresses by changing DNS answers between validation and use.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CLNT-19 — https://wstg.owasp.org/latest/15-Client-side/19-DNS_Rebinding/
 - **WSTG 4.2:** No direct equivalent — introduced after WSTG 4.2.
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 DNS rebinding lets a web page on an attacker's domain send requests to services that the attacker cannot reach directly, such as services on the victim's local network or on `localhost`, and read the responses. The same-origin policy compares the scheme, hostname and port of a URL, not the IP address the hostname resolves to. If the attacker's domain first resolves to the attacker's server and later resolves to an internal address, the browser still treats both as the same origin.
 
@@ -40,29 +37,15 @@ The request still carries `Host: rebind.attacker.example:8080`, and it does not 
 - Routers, printers, cameras and other devices on the local network.
 - Cloud instance metadata services, when the browser runs on a cloud instance.
 
-DNS rebinding is also used against servers. When an application protects against [Server-Side Request Forgery](https://wstg.owasp.org/latest/15-Client-side/11-Injection/23-Server-Side_Request_Forgery/) by resolving a hostname, checking that the IP address is public, and then letting its HTTP client resolve the name again, a DNS server that changes its answer between the two lookups can make the second request go to an internal address.
+DNS rebinding is also used against servers. When an application protects against [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/) by resolving a hostname, checking that the IP address is public, and then letting its HTTP client resolve the name again, a DNS server that changes its answer between the two lookups can make the second request go to an internal address.
 
-## 4. Attack Surface
+## Attack Surface
 
-- Any data that flows into the DOM, scripts, URLs, storage, messages or cross-origin channels.
-- Sources (URL, `postMessage`, storage, referrer) and sinks (`innerHTML`, `eval`, redirects).
-- CORS, framing, WebSockets, service workers and browser storage.
+- Services bound to localhost or a private address that authenticate by network position: desktop agents, dev servers, IoT and printer interfaces, local APIs and debug ports.
+- Endpoints that accept any `Host` header, and that rely on CORS rather than on authentication.
+- Short DNS TTLs under attacker control, and the victim's browser as the pivot into the private network.
 
-## 5. Prerequisites
-
-- A modern browser with DevTools, a proxy, and the ability to craft malicious pages for cross-origin/framing tests.
-- Understanding of the app's client-side routing and JS.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 DNS rebinding tests need a DNS server that the tester controls, or a public rebinding service. Agree the scope with the owner first, and only point rebinding domains at addresses that are in scope.
 
@@ -105,38 +88,14 @@ Recent versions of Chrome ask the user for permission before a public site can c
 
 If the application fetches URLs supplied by users and blocks internal addresses, submit a URL whose hostname alternates between a public address and an internal one, for example with rbndr or Singularity. Include `0.0.0.0` among the internal addresses. On Linux, a connection to `0.0.0.0` reaches services listening on `localhost`, and filters that only block `127.0.0.0/8` often miss it. Submit it several times, because each attempt only succeeds when the validation sees the public address and the fetch sees the internal one. Watch for responses, errors or timing that show the request reached an internal service. Also check whether the application follows redirects to internal addresses after validating the first URL.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [Singularity of Origin](https://github.com/nccgroup/singularity), a DNS rebinding attack framework
 - [rbndr](https://github.com/taviso/rbndr), a simple DNS rebinding service
 
 Supporting tools for this area: Browser DevTools, Burp (DOM Invader for DOM XSS), `nuclei`, and manual PoC pages.
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Trace the source-to-sink flow in DevTools; a reflected value is only a finding if it reaches a dangerous sink.
-- For CORS/framing, read the actual response headers the browser enforces on.
-
-## 11. Vulnerability Verification
-
-- Demonstrate execution/impact in a real browser (alert/benign PoC, or data read cross-origin).
-- Keep PoCs benign and self-contained; do not target real users.
-
-## 12. False Positives
-
-- Reflected input that is HTML-encoded or lands in a safe sink is not XSS.
-- A permissive CORS header on a resource with no credentials/secrets may be harmless.
-
-## 13. Common Mistakes
-
-- Testing XSS payloads against other users' stored content on production.
-- Assuming a sink is dangerous without confirming the framework doesn't sanitize it.
-
-## 14. Remediation
+## Remediation
 
 - Validate the `Host` header on every local and internal service, and reject requests for names the service does not serve.
 - Require authentication on local and internal services, including for requests from `localhost`. Use a secret that a web page cannot obtain, such as a random token written to a file that only the local user can read.
@@ -145,15 +104,13 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 - For server-side URL fetching, resolve the hostname once, check the resulting IP address, and connect to that address. Repeat the check for every redirect. The [Server-Side Request Forgery Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html) has more guidance.
 - On networks the organization controls, configure DNS resolvers to drop answers with private addresses for public names, for example with the `--stop-dns-rebind` option of dnsmasq or the `private-address` option of Unbound.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** DNS Rebinding in `<endpoint / parameter>`
 - **Severity:** Stored/DOM XSS and cross-origin data theft are typically High; framing/redirects Low-Medium.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CLNT-19; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/15-Client-side/19-DNS_Rebinding/
 - [NCC Group: Singularity of Origin documentation](https://github.com/nccgroup/singularity/wiki)
@@ -164,8 +121,8 @@ Concrete requests, responses and payloads are shown inline in the Manual Testing
 
 **Related test cases:**
 
-- [Server-Side Request Forgery](https://wstg.owasp.org/latest/15-Client-side/11-Injection/23-Server-Side_Request_Forgery/)
-- [Host Header Injection](https://wstg.owasp.org/latest/15-Client-side/11-Injection/21-Host_Header_Injection/)
+- [Server-Side Request Forgery](https://wstg.owasp.org/latest/11-Injection/23-Server-Side_Request_Forgery/)
+- [Host Header Injection](https://wstg.owasp.org/latest/11-Injection/21-Host_Header_Injection/)
 - [Cross Origin Resource Sharing](https://wstg.owasp.org/latest/15-Client-side/07-Cross_Origin_Resource_Sharing/)
 - [WebSockets](https://wstg.owasp.org/latest/15-Client-side/09-WebSockets/)
-- [Enumerate Infrastructure and Application Admin Interfaces](https://wstg.owasp.org/latest/15-Client-side/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/)
+- [Enumerate Infrastructure and Application Admin Interfaces](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/)

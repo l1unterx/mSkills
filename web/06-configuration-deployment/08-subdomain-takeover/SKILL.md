@@ -1,28 +1,25 @@
 ---
 name: subdomain-takeover
-description: "Testing for Subdomain Takeover (WSTG-CONF-08; WSTG 4.2 WSTG-CONF-10): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Detect dangling DNS records pointing at unclaimed cloud resources — CNAMEs to deprovisioned S3 buckets, GitHub Pages, Azure and SaaS endpoints — via subdomain enumeration, service fingerprinting and manual validation, including wildcard CNAME risk. Use when a subdomain resolves but its backing service does not exist."
 ---
 
 # Subdomain Takeover
 
-> Part of **[06 Configuration and Deployment Management](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[06 Configuration & Deployment](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Enumerate all possible domains (previous and current), including wildcard-covered names.
 - Identify any forgotten or misconfigured domains, and any dangling-service signature not covered by a known response fingerprint.
 - Identify links and resources that point to external domains, buckets, or accounts that no longer exist and could be claimed.
 - Where a takeover is confirmed feasible, assess whether the parent application's cookies, CORS policy, OAuth redirect validation, or CSP allowlist extend trust to the claimed subdomain.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-CONF-08 — https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/08-Subdomain_Takeover/
 - **WSTG 4.2:** WSTG-CONF-10 — Test for Subdomain Takeover
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 A successful exploitation of this kind of vulnerability allows an adversary to claim and take control of the victim's subdomain. This attack relies on the following:
 
@@ -42,28 +39,14 @@ If the subdomain takeover is successful, a wide variety of attacks are possible 
 1. The victim (victim.com) owns another domain (victimotherdomain.com) and uses a CNAME record (www) to reference the other domain (`www.victim.com` --> `victimotherdomain.com`)
 2. At some point, victimotherdomain.com expires, becoming available for registration by anyone. Since the CNAME record is not deleted from the victim.com DNS zone, anyone who registers `victimotherdomain.com` has full control over `www.victim.com` until the DNS record is removed or updated.
 
-## 4. Attack Surface
+## Attack Surface
 
-- Web/app server, TLS, and platform defaults; admin consoles and management ports.
-- Security response headers (HSTS, CSP, cache controls), allowed HTTP methods.
-- Backup/old files, cloud storage, subdomains pointing at unclaimed services.
+- DNS records pointing at third-party services: `CNAME`, `NS`, and `MX` entries aimed at cloud and SaaS providers.
+- Decommissioned resources whose DNS entry survived: storage buckets, app-platform sites, documentation and status pages, marketing tools.
+- Wildcard records, which extend the exposure to every name under the domain.
+- The trust the main application places in its own subdomains: cookie scope, CORS allowlists, CSP `script-src`, and OAuth redirect allowlists.
 
-## 5. Prerequisites
-
-- Authorization to probe infrastructure and send non-standard requests/methods.
-- `curl`, `nmap`, `testssl.sh`/`sslscan`, `nuclei`, and a proxy (Burp/ZAP).
-- Confirmation of which hosts are production vs staging.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 ### Black-Box Testing
 
@@ -161,7 +144,7 @@ As with subdomain takeover, confirm that the resource can actually be claimed on
 
 The tester has the DNS zone file available, which means DNS enumeration is not necessary. The testing methodology is the same.
 
-## 8. Automated Testing
+## Automated Testing
 
 - [subfinder - Subdomain enumeration tool](https://github.com/projectdiscovery/subfinder)
 - [dnsx - Fast bulk DNS resolution and filtering](https://github.com/projectdiscovery/dnsx)
@@ -175,45 +158,19 @@ The tester has the DNS zone file available, which means DNS enumeration is not n
 
 Supporting tools for this area: `nmap` (ports/services), `testssl.sh`/`sslscan` (TLS), `nuclei` (misconfig templates), `curl -I` (headers/methods).
 
-## 9. Practical Examples
-
-Concrete requests, responses and payloads are shown inline in the Manual Testing section above.
-
-## 10. Response Analysis
-
-- Distinguish server defaults from deliberate hardening; check headers on multiple endpoints.
-- For TLS, map findings to the protocol/cipher actually negotiated, not just what is offered.
-
-## 11. Vulnerability Verification
-
-- Reproduce the misconfiguration with a clean request and capture the full response.
-- For subdomain takeover, prove control is possible without actually claiming the resource unless authorized.
-
-## 12. False Positives
-
-- A missing header on a redirect or static asset may not be exploitable.
-- Scanner 'weak TLS' output can flag protocols that are not actually enabled — confirm with a handshake.
-
-## 13. Common Mistakes
-
-- Enabling or changing server configuration (e.g. methods) during a test.
-- Reporting a missing header without an exploit path or context.
-
-## 14. Remediation
+## Remediation
 
 To mitigate the risk of subdomain takeover, the vulnerable DNS resource record(s) should be removed from the DNS zone. Continuous monitoring and periodic checks are recommended as best practice.
 
 To mitigate broken link hijacking, remove or update references to external resources when they are retired, keep ownership of domains and accounts that are still referenced, and use [Subresource Integrity](https://developer.mozilla.org/en-US/docs/Web/Security/Subresource_Integrity) for scripts and style sheets loaded from third parties.
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Subdomain Takeover in `<endpoint / parameter>`
 - **Severity:** Varies: missing headers often Low; exposed admin/backup or subdomain takeover can be High.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-CONF-08 / WSTG 4.2 WSTG-CONF-10; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/08-Subdomain_Takeover/
 - [HackerOne - A Guide To Subdomain Takeovers](https://www.hackerone.com/blog/Guide-Subdomain-Takeovers)

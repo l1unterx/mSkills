@@ -1,27 +1,24 @@
 ---
 name: improper-error-handling
-description: "Testing for Improper Error Handling (WSTG-ERRH-01): attack surface, manual and automated testing, response analysis, verification, false positives and remediation. Use during authorized web application security assessments."
+description: "Collect and assess error output: web-server and framework error pages, stack traces, debug modes, verbose API errors, cloud-service and AI-assistant error text, and fail-open behavior where a failing control grants access. Use throughout a test — errors leak stack detail and logic."
 ---
 
 # Improper Error Handling
 
-> Part of **[12 Error Handling](../SKILL.md)**. Authorized testing only — read the [rules of engagement](../../../CLAUDE.md) first.
+> **[12 Error Handling](../SKILL.md)** · [Methodology](../../../references/methodology.md) · [Rules of engagement](../../../CLAUDE.md)
 
-## 1. Objective
+## Objective
 
 - Identify existing error output.
 - Analyze the different types of error output.
 - Determine whether errors expose sensitive information or cause the application to fail open.
 
-## 2. WSTG References
+## References
 
 - **WSTG (latest):** WSTG-ERRH-01 — https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/
 - **WSTG 4.2:** WSTG-ERRH-01 (4.2 also has WSTG-ERRH-02 *Stack Traces*, merged here)
-- **Checklist:** [master WSTG checklist](../../../checklists/wstg-checklist.md)
-- **4.2 ID map:** [dev ↔ 4.2 mapping](../../../references/wstg-4.2-mapping.md)
-- **Report template:** [vulnerability finding](../../../templates/finding.md)
 
-## 3. Technical Background
+## Technical Background
 
 All types of applications, including web applications, web servers, databases, and Application Programming Interfaces (APIs), generate errors for various reasons. Developers often neglect error handling or assume users will not deliberately trigger errors (e.g., sending a string where an integer is expected). When the developer only considers the happy path, they forget all other possible user input the code can receive but cannot handle.
 
@@ -43,25 +40,12 @@ Improper error handling can allow attackers to:
 - Cause a denial of service by forcing the system into a deadlock or an unhandled exception that crashes the process running it.
 - Bypass controls where a certain exception is not restricted by the logic set around the happy path, or where a failed check fails open (e.g., an authorization check that allows access when it throws an exception, see [CWE-636](https://cwe.mitre.org/data/definitions/636.html)).
 
-## 4. Attack Surface
+## Attack Surface
 
 - Error pages, stack traces, debug output and verbose messages across all inputs and methods.
 - 4xx/5xx responses to malformed input, wrong types, and unexpected methods.
 
-## 5. Prerequisites
-
-- A proxy and `curl`; a set of malformed/unexpected inputs to trigger handlers.
-
-## 6. Testing Methodology
-
-1. Confirm scope and authorization (see the rules of engagement).
-2. Map the attack surface for this test (§4).
-3. Test manually, one variable at a time (§7).
-4. Extend coverage with tooling (§8).
-5. Verify and remove false positives (§11–12).
-6. Assess impact and report with evidence (§15).
-
-## 7. Manual Testing
+## Manual Testing
 
 Errors often seem harmless because they provide diagnostic data and messages that help users understand problems and developers debug them.
 
@@ -112,7 +96,7 @@ Frameworks and runtimes often ship with detailed error pages, interactive debugg
 - ASP.NET developer exception pages.
 - Node.js frameworks (e.g., Express, Next.js) running in development mode, which return stack traces by default.
 
-See also [Enumerate Infrastructure and Application Admin Interfaces](https://wstg.owasp.org/latest/12-Error_Handling/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/) and [Review Web Page Content for Information Leakage](https://wstg.owasp.org/latest/12-Error_Handling/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/).
+See also [Enumerate Infrastructure and Application Admin Interfaces](https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/04-Enumerate_Infrastructure_and_Application_Admin_Interfaces/) and [Review Web Page Content for Information Leakage](https://wstg.owasp.org/latest/05-Information_Gathering/05-Review_Web_Page_Content_for_Information_Leakage/).
 
 ### APIs
 
@@ -120,7 +104,7 @@ APIs often return structured errors that expose more than intended:
 
 - Send malformed JSON, XML, or the wrong `Content-Type`, wrong types, missing required fields, and out-of-range values, and review the structured error body. Many APIs use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) `application/problem+json`, where `detail` or extension members may leak internals.
 - For GraphQL, review the `errors` array, in particular `extensions` (which may contain stack traces) and field suggestions ("Did you mean ...?") that reveal schema details even when introspection is disabled.
-- Compare error responses for valid and invalid resources or users to find differences that allow enumeration (see [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/12-Error_Handling/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/)).
+- Compare error responses for valid and invalid resources or users to find differences that allow enumeration (see [Account Enumeration and Guessable User Account](https://wstg.owasp.org/latest/07-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/)).
 
 ### Cloud Services and AI-Enabled Applications
 
@@ -138,44 +122,22 @@ Trigger an error and observe whether security controls still apply. Check whethe
 - [ffuf](https://github.com/ffuf/ffuf) for fuzzing paths, parameters, and headers.
 - [Nuclei](https://github.com/projectdiscovery/nuclei-templates) templates for exposed debug pages and verbose errors.
 
-## 8. Automated Testing
-
-No test-specific tooling is mandated by WSTG. Supporting tools for this area: Fuzzing (`ffuf`, Burp Intruder) to trigger handlers; `nuclei` for known debug/error exposures. Always confirm automated results manually.
-
-## 9. Practical Examples
-
-No standalone examples; apply the payloads/requests from Manual Testing to the specific endpoints in scope, using authorized or deliberately vulnerable targets (DVWA, Juice Shop, WebGoat, PortSwigger labs).
-
-## 10. Response Analysis
-
-- Read the full response body and headers for framework, path, version or query leakage.
-- Note whether errors differ between environments (debug left on).
-
-## 11. Vulnerability Verification
+## Verification & False Positives
 
 - Reproduce the verbose error with a clean request and capture the leaking content.
-
-## 12. False Positives
-
 - A generic, information-free error page is the secure behavior, not a finding.
 
-## 13. Common Mistakes
-
-- Reporting the existence of an error rather than the sensitive information it discloses.
-
-## 14. Remediation
+## Remediation
 
 For remediation, see the [OWASP Top 10 Proactive Controls C3: Validate Input and Handle Exceptions](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/) and the [Error Handling Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html).
 
-## 15. Reporting
+## Reporting
 
 - **Suggested title:** Improper Error Handling in `<endpoint / parameter>`
 - **Severity:** Usually Low on its own; the leaked detail often enables higher-severity findings.
-- **Evidence:** the request/response or tool output that proves the issue, exact steps to reproduce, affected URLs/parameters, and demonstrated impact.
 - **Mappings:** WSTG-ERRH-01; add CWE and OWASP Top 10 where applicable.
-- Use the [vulnerability finding template](../../../templates/finding.md).
 
-## 16. Further Reading
+## Further Reading
 
 - WSTG page: https://wstg.owasp.org/latest/12-Error_Handling/01-Improper_Error_Handling/
 - [WSTG: Appendix D - Fuzzing](https://wstg.owasp.org/latest/12-Error_Handling/19-Appendix/D-Fuzzing/)
