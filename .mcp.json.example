@@ -1,10 +1,11 @@
 {
   "mcpServers": {
-    "burp-traffic": {
-      "type": "stdio",
-      "command": "${BURP_MCP_HOME:-/path/to/BurpMcp}/.venv/bin/burp-traffic",
-      "args": [],
-      "env": {}
+    "burp": {
+      "type": "http",
+      "url": "http://127.0.0.1:9877/mcp",
+      "headers": {
+        "Authorization": "Bearer <your-token-from-burp-mcp-tab>"
+      }
     }
   }
 }
