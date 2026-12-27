@@ -2,7 +2,7 @@
   "mcpServers": {
     "burp": {
       "type": "http",
-      "url": "http://127.0.0.1:9877/mcp",
+      "url": "http://127.0.0.1:9876/mcp",
       "headers": {
         "Authorization": "Bearer <your-token-from-burp-mcp-tab>"
       }
